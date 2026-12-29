@@ -7,33 +7,38 @@
 package de.sanandrew.mods.claysoldiers.registry.upgrade.misc;
 
 import de.sanandrew.mods.claysoldiers.api.CsmConstants;
-import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgFunctions;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgradeType;
+import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgrade;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgradeInst;
-import de.sanandrew.mods.sanlib.lib.util.ItemStackUtils;
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.entity.Entity;
-import net.minecraft.init.Blocks;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.NonNullList;
-import org.apache.commons.lang3.mutable.MutableFloat;
-
-import javax.annotation.Nonnull;
-
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.UpgradeFunctions;
+import de.sanandrew.mods.claysoldiers.util.ItemStackUtils;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
+
+import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.apache.commons.lang3.mutable.MutableFloat;
 
 @UpgradeFunctions({EnumUpgFunctions.ON_DEATH, EnumUpgFunctions.ON_ATTACK})
 public class UpgradeButton
         implements ISoldierUpgrade
 {
-    private static final ItemStack[] UPG_ITEMS = { new ItemStack(Blocks.WOODEN_BUTTON, 1), new ItemStack(Blocks.STONE_BUTTON, 1) };
+    private static final Item[] UPG_ITEMS = {
+            Items.OAK_BUTTON, Items.SPRUCE_BUTTON, Items.BIRCH_BUTTON, Items.JUNGLE_BUTTON,
+            Items.ACACIA_BUTTON, Items.CHERRY_BUTTON, Items.DARK_OAK_BUTTON, Items.PALE_OAK_BUTTON,
+            Items.MANGROVE_BUTTON, Items.POPLAR_BUTTON, Items.BAMBOO_BUTTON, Items.CRIMSON_BUTTON,
+            Items.WARPED_BUTTON, Items.STONE_BUTTON, Items.POLISHED_BLACKSTONE_BUTTON
+    };
 
     @Override
     public String getModId() {
@@ -46,12 +51,10 @@ public class UpgradeButton
     }
 
     @Override
-    @Nonnull
-    public ItemStack[] getStacks() {
+    public Item[] getItems() {
         return UPG_ITEMS;
     }
 
-    @Nonnull
     @Override
     public EnumUpgradeType getType(IHandedUpgradeable checker) {
         return EnumUpgradeType.MISC;
@@ -68,27 +71,27 @@ public class UpgradeButton
     }
 
     @Override
-    public void writeSyncData(ByteBuf buf, NBTTagCompound nbt) {
-        buf.writeBoolean(nbt.getBoolean("isStone"));
+    public void writeSyncData(RegistryFriendlyByteBuf buf, CompoundTag nbt) {
+        buf.writeBoolean(nbt.getBooleanOr("isStone", false));
     }
 
     @Override
-    public void readSyncData(ByteBuf buf, NBTTagCompound nbt) {
-        nbt.setBoolean("isStone", buf.readBoolean());
+    public void readSyncData(RegistryFriendlyByteBuf buf, CompoundTag nbt) {
+        nbt.putBoolean("isStone", buf.readBoolean());
     }
 
     @Override
     public void onAttack(ISoldier<?> soldier, ISoldierUpgradeInst upgradeInst, Entity target, DamageSource dmgSource, MutableFloat damage) {
-        if( damage != null && dmgSource != null && !dmgSource.isProjectile() && !soldier.hasMainHandUpgrade() ) {
-            damage.add(upgradeInst.getNbtData().getBoolean("isStone") ? 2.0F : 1.0F);
+        if( damage != null && dmgSource != null && !dmgSource.is(DamageTypeTags.IS_PROJECTILE) && !soldier.hasMainHandUpgrade() ) {
+            damage.add(upgradeInst.getNbtData().getBooleanOr("isStone", false) ? 2.0F : 1.0F);
         }
     }
 
     @Override
     public void onAdded(ISoldier<?> soldier, ItemStack stack, ISoldierUpgradeInst upgradeInst) {
-        if( !soldier.getEntity().world.isRemote ) {
-            upgradeInst.getNbtData().setBoolean("isStone", ItemStackUtils.isBlock(stack, Blocks.STONE_BUTTON));
-            soldier.getEntity().playSound(SoundEvents.ENTITY_ITEM_PICKUP, 0.2F, ((MiscUtils.RNG.randomFloat() - MiscUtils.RNG.randomFloat()) * 0.7F + 1.0F) * 2.0F);
+        if( !soldier.getEntity().level().isClientSide() ) {
+            upgradeInst.getNbtData().putBoolean("isStone", ItemStackUtils.isItem(stack, Items.STONE_BUTTON) || ItemStackUtils.isItem(stack, Items.POLISHED_BLACKSTONE_BUTTON));
+            soldier.getEntity().playSound(SoundEvents.ITEM_PICKUP, 0.2F, MiscUtils.randomPitch());
             stack.shrink(1);
         }
     }

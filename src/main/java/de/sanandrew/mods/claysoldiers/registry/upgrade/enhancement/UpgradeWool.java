@@ -7,35 +7,35 @@
 package de.sanandrew.mods.claysoldiers.registry.upgrade.enhancement;
 
 import de.sanandrew.mods.claysoldiers.api.CsmConstants;
-import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgFunctions;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgradeType;
+import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgrade;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgradeInst;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.UpgradeFunctions;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.UpgradeRegistry;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.Upgrades;
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import de.sanandrew.mods.sanlib.lib.util.UuidUtils;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.entity.Entity;
-import net.minecraft.init.Blocks;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.DamageSource;
-import net.minecraftforge.oredict.OreDictionary;
+import de.sanandrew.mods.claysoldiers.util.CsmSounds;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
+import de.sanandrew.mods.claysoldiers.util.UuidUtils;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.apache.commons.lang3.mutable.MutableFloat;
 
-import javax.annotation.Nonnull;
 import java.util.UUID;
 
 @UpgradeFunctions({EnumUpgFunctions.ON_OTHR_DESTROYED, EnumUpgFunctions.ON_DAMAGED})
 public class UpgradeWool
         implements ISoldierUpgrade
 {
-    private static final ItemStack[] UPG_ITEMS = { new ItemStack(Blocks.WOOL, 1, OreDictionary.WILDCARD_VALUE) };
+    private static final Item[] UPG_ITEMS = Items.WOOL.asList().toArray(new Item[0]);
 
     @Override
     public String getModId() {
@@ -48,14 +48,12 @@ public class UpgradeWool
     }
 
     @Override
-    @Nonnull
     public EnumUpgradeType getType(IHandedUpgradeable checker) {
         return EnumUpgradeType.ENHANCEMENT;
     }
 
     @Override
-    @Nonnull
-    public ItemStack[] getStacks() {
+    public Item[] getItems() {
         return UPG_ITEMS;
     }
 
@@ -80,20 +78,20 @@ public class UpgradeWool
     }
 
     @Override
-    public void writeSyncData(ByteBuf buf, NBTTagCompound nbt) {
-        buf.writeInt(nbt.getInteger("color"));
+    public void writeSyncData(RegistryFriendlyByteBuf buf, CompoundTag nbt) {
+        buf.writeInt(nbt.getIntOr("color", 0));
     }
 
     @Override
-    public void readSyncData(ByteBuf buf, NBTTagCompound nbt) {
-        nbt.setInteger("color", buf.readInt());
+    public void readSyncData(RegistryFriendlyByteBuf buf, CompoundTag nbt) {
+        nbt.putInt("color", buf.readInt());
     }
 
     @Override
     public void onAdded(ISoldier<?> soldier, ItemStack stack, ISoldierUpgradeInst upgradeInst) {
-        if( !soldier.getEntity().world.isRemote ) {
-            soldier.getEntity().playSound(SoundEvents.BLOCK_CLOTH_BREAK, 0.2F, ((MiscUtils.RNG.randomFloat() - MiscUtils.RNG.randomFloat()) * 0.7F + 1.0F) * 2.0F);
-            upgradeInst.getNbtData().setInteger("color", stack.getItemDamage());
+        if( !soldier.getEntity().level().isClientSide() ) {
+            soldier.getEntity().playSound(CsmSounds.WOOL_BREAK, 0.2F, MiscUtils.randomPitch());
+            upgradeInst.getNbtData().putInt("color", MiscUtils.getColor(stack, Items.WOOL).getId());
         }
     }
 
@@ -105,7 +103,7 @@ public class UpgradeWool
     @Override
     public void onUpgradeDestroyed(ISoldier soldier, ISoldierUpgradeInst upgradeInst, ISoldierUpgradeInst destroyedUpgInst) {
         UUID dUpgId = UpgradeRegistry.INSTANCE.getId(destroyedUpgInst.getUpgrade());
-        if( !soldier.getEntity().world.isRemote && (UuidUtils.areUuidsEqual(dUpgId, Upgrades.MC_LEATHER) || UuidUtils.areUuidsEqual(dUpgId, Upgrades.MC_RABBITHIDE)) ) {
+        if( !soldier.getEntity().level().isClientSide() && (UuidUtils.areUuidsEqual(dUpgId, Upgrades.MC_LEATHER) || UuidUtils.areUuidsEqual(dUpgId, Upgrades.MC_RABBITHIDE)) ) {
             soldier.destroyUpgrade(this, this.getType(soldier), true);
         }
     }

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "claysoldiers:doll_horse",
+  "key": {
+    "S": "minecraft:soul_sand"
+  },
+  "pattern": [
+    "SSS",
+    "S S"
+  ],
+  "result": {
+    "id": "claysoldiers:doll_horse",
+    "count": 2,
+    "components": {
+      "claysoldiers:horse_type": "soulsand"
+    }
+  }
+}

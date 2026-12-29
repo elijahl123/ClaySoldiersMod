@@ -6,63 +6,61 @@
  *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.entity.ai;
 
-import net.minecraft.block.Block;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.entity.EntityCreature;
-import net.minecraft.entity.ai.EntityAIBase;
-import net.minecraft.pathfinding.Path;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.Path;
 
 public class EntityAIMoveAwayFromCorners
-        extends EntityAIBase
+        extends CsmGoal
 {
-    final EntityCreature taskOwner;
+    final PathfinderMob taskOwner;
 
     final double speed;
     Path path;
     int lastCheckedTickTime;
 
-    public EntityAIMoveAwayFromCorners(EntityCreature soldier, double speedIn) {
+    public EntityAIMoveAwayFromCorners(PathfinderMob soldier, double speedIn) {
         this.taskOwner = soldier;
         this.speed = speedIn;
-        this.setMutexBits(MutexBits.MOTION);
+        this.setMovementFlags();
     }
 
     @Override
-    public boolean shouldExecute() {
-        return (this.taskOwner.collidedHorizontally && this.taskOwner.onGround) || this.path != null;
+    public boolean canUse() {
+        return (this.taskOwner.horizontalCollision && this.taskOwner.onGround()) || this.path != null;
     }
 
     @Override
-    public void resetTask() {
-        this.taskOwner.getNavigator().clearPath();
+    public void stop() {
+        this.taskOwner.getNavigation().stop();
         this.path = null;
     }
 
     @Override
-    public void updateTask() {
-        if( this.path != null && this.taskOwner.getNavigator().noPath() ) {
-            this.resetTask();
+    public void tick() {
+        if( this.path != null && this.taskOwner.getNavigation().isDone() ) {
+            this.stop();
             return;
         }
 
-        if( !this.taskOwner.hasPath() ) {
-            this.lastCheckedTickTime = this.taskOwner.ticksExisted;
-            BlockPos.MutableBlockPos tgtPos = new BlockPos.MutableBlockPos(this.taskOwner.getPosition());
-            for( EnumFacing facing : EnumFacing.HORIZONTALS ) {
-                BlockPos blockPos = this.taskOwner.getPosition().offset(facing);
-                IBlockState blockState = this.taskOwner.world.getBlockState(blockPos);
-                if( blockState.isFullCube() && blockState.getCollisionBoundingBox(this.taskOwner.world, tgtPos) != Block.NULL_AABB ) {
+        if( !this.taskOwner.getNavigation().isInProgress() ) {
+            this.lastCheckedTickTime = this.taskOwner.tickCount;
+            BlockPos.MutableBlockPos tgtPos = this.taskOwner.blockPosition().mutable();
+            for( Direction facing : Direction.Plane.HORIZONTAL ) {
+                BlockPos blockPos = this.taskOwner.blockPosition().relative(facing);
+                BlockState blockState = this.taskOwner.level().getBlockState(blockPos);
+                if( blockState.isCollisionShapeFullBlock(this.taskOwner.level(), blockPos) ) {
                     tgtPos.move(facing.getOpposite());
                 }
             }
 
-            this.path = this.taskOwner.getNavigator().getPathToPos(tgtPos);
-            this.taskOwner.setAttackTarget(null);
-            this.taskOwner.getNavigator().setPath(this.path, this.speed);
-        } else if( this.taskOwner.ticksExisted - this.lastCheckedTickTime >= 10 ) {
-            this.resetTask();
+            this.path = this.taskOwner.getNavigation().createPath(tgtPos, 0);
+            this.taskOwner.setTarget(null);
+            this.taskOwner.getNavigation().moveTo(this.path, this.speed);
+        } else if( this.taskOwner.tickCount - this.lastCheckedTickTime >= 10 ) {
+            this.stop();
         }
     }
 }

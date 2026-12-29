@@ -16,21 +16,21 @@ import de.sanandrew.mods.claysoldiers.entity.soldier.EntityClaySoldier;
 import de.sanandrew.mods.claysoldiers.item.ItemRegistry;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.UpgradeRegistry;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.Upgrades;
-import de.sanandrew.mods.sanlib.lib.util.ItemStackUtils;
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityCreature;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.SharedMonsterAttributes;
-import net.minecraft.entity.ai.EntityAIBase;
-import net.minecraft.entity.item.EntityItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.AxisAlignedBB;
+import de.sanandrew.mods.claysoldiers.util.ItemStackUtils;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
+
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 
 import java.util.List;
 
-public abstract class EntityAISearchTarget<T extends Entity, E extends EntityCreature>
-        extends EntityAIBase
+public abstract class EntityAISearchTarget<T extends Entity, E extends PathfinderMob>
+        extends CsmGoal
 {
     final E taskOwner;
     final Class<T> toScanEntityType;
@@ -40,16 +40,16 @@ public abstract class EntityAISearchTarget<T extends Entity, E extends EntityCre
     EntityAISearchTarget(E creature, Class<T> toScanEntityType) {
         this.taskOwner = creature;
         this.toScanEntityType = toScanEntityType;
-        this.setMutexBits(MutexBits.TARGETING);
+        this.setTargetingFlags();
     }
 
     @Override
-    public boolean shouldExecute() {
+    public boolean canUse() {
         if( this.hasTarget() ) {
             return false;
         }
 
-        List<T> list = this.taskOwner.world.getEntitiesWithinAABB(this.toScanEntityType, getTargetableArea(this.taskOwner), this::canFollow);
+        List<T> list = this.taskOwner.level().getEntitiesOfClass(this.toScanEntityType, getTargetableArea(this.taskOwner), this::canFollow);
 
         if( list.isEmpty() ) {
             return false;
@@ -66,36 +66,36 @@ public abstract class EntityAISearchTarget<T extends Entity, E extends EntityCre
     abstract boolean canFollow(T entity);
 
     @Override
-    public void resetTask() {
+    public void stop() {
         this.target = null;
     }
 
     @Override
-    public void updateTask() {
+    public void tick() {
         if( this.target != null ) {
             this.setTarget(this.target);
         }
     }
 
     static boolean hasSoldierFollowTarget(EntityClaySoldier soldier) {
-        return (soldier.followingEntity != null && soldier.followingEntity.isEntityAlive())
-                       || (soldier.followingBlock != null && soldier.world.isBlockLoaded(soldier.followingBlock) && soldier.world.getChunkFromBlockCoords(soldier.followingBlock).isLoaded());
+        return (soldier.followingEntity != null && soldier.followingEntity.isAlive())
+                       || (soldier.followingBlock != null && soldier.level().isLoaded(soldier.followingBlock));
     }
 
-    static AxisAlignedBB getTargetableArea(EntityCreature soldier) {
-        return soldier.getEntityBoundingBox().grow(soldier.getEntityAttribute(SharedMonsterAttributes.FOLLOW_RANGE).getAttributeValue());
+    static AABB getTargetableArea(PathfinderMob soldier) {
+        return soldier.getBoundingBox().inflate(soldier.getAttributeValue(Attributes.FOLLOW_RANGE));
     }
 
     public static class Mount
-            extends EntityAISearchTarget<EntityLivingBase, EntityClaySoldier>
+            extends EntityAISearchTarget<LivingEntity, EntityClaySoldier>
     {
         public Mount(EntityClaySoldier soldier) {
-            super(soldier, EntityLivingBase.class);
+            super(soldier, LivingEntity.class);
         }
 
         @Override
-        boolean canFollow(EntityLivingBase entity) {
-            return !this.taskOwner.isRiding() && entity instanceof IMount && entity.isEntityAlive() && this.taskOwner.canEntityBeSeen(entity)
+        boolean canFollow(LivingEntity entity) {
+            return !this.taskOwner.isPassenger() && entity instanceof IMount && entity.isAlive() && this.taskOwner.hasLineOfSight(entity)
                            && !this.taskOwner.hasUpgrade(Upgrades.MH_BONE, EnumUpgradeType.MAIN_HAND)
                            && ((IMount) entity).getMaxPassengers() > entity.getPassengers().size();
         }
@@ -106,21 +106,21 @@ public abstract class EntityAISearchTarget<T extends Entity, E extends EntityCre
         }
 
         @Override
-        void setTarget(EntityLivingBase target) {
+        void setTarget(LivingEntity target) {
             this.taskOwner.followingEntity = target;
         }
     }
 
     public static class King
-            extends EntityAISearchTarget<EntityLivingBase, EntityClaySoldier>
+            extends EntityAISearchTarget<LivingEntity, EntityClaySoldier>
     {
         public King(EntityClaySoldier soldier) {
-            super(soldier, EntityLivingBase.class);
+            super(soldier, LivingEntity.class);
         }
 
         @Override
-        boolean canFollow(EntityLivingBase entity) {
-            return this.isKingOfGroup(entity) && entity.isEntityAlive() && this.taskOwner.canEntityBeSeen(entity) && entity.getDistanceSq(this.taskOwner) > 1.0D;
+        boolean canFollow(LivingEntity entity) {
+            return this.isKingOfGroup(entity) && entity.isAlive() && this.taskOwner.hasLineOfSight(entity) && entity.distanceToSqr(this.taskOwner) > 1.0D;
         }
 
         private boolean isKingOfGroup(Entity e) {
@@ -138,23 +138,23 @@ public abstract class EntityAISearchTarget<T extends Entity, E extends EntityCre
         }
 
         @Override
-        void setTarget(EntityLivingBase target) {
+        void setTarget(LivingEntity target) {
             this.taskOwner.followingEntity = target;
         }
     }
 
     public static class Fallen
-            extends EntityAISearchTarget<EntityItem, EntityClaySoldier>
+            extends EntityAISearchTarget<ItemEntity, EntityClaySoldier>
     {
         public Fallen(EntityClaySoldier soldier) {
-            super(soldier, EntityItem.class);
+            super(soldier, ItemEntity.class);
         }
 
         @Override
-        boolean canFollow(EntityItem entity) {
-            return entity != null && entity.isEntityAlive() && !entity.cannotPickup()
+        boolean canFollow(ItemEntity entity) {
+            return entity != null && entity.isAlive() && !entity.hasPickUpDelay()
                            && this.isValidItem(entity.getItem())
-                           && this.taskOwner.canEntityBeSeen(entity);
+                           && this.taskOwner.hasLineOfSight(entity);
         }
 
         private boolean isValidItem(ItemStack stack) {
@@ -169,23 +169,23 @@ public abstract class EntityAISearchTarget<T extends Entity, E extends EntityCre
         }
 
         @Override
-        void setTarget(EntityItem target) {
+        void setTarget(ItemEntity target) {
             this.taskOwner.followingEntity = target;
         }
     }
 
     public static class Upgrade
-            extends EntityAISearchTarget<EntityItem, EntityClaySoldier>
+            extends EntityAISearchTarget<ItemEntity, EntityClaySoldier>
     {
         public Upgrade(EntityClaySoldier soldier) {
-            super(soldier, EntityItem.class);
+            super(soldier, ItemEntity.class);
         }
 
         @Override
-        boolean canFollow(EntityItem entity) {
-            if( entity != null && entity.isEntityAlive() && !entity.cannotPickup() ) {
+        boolean canFollow(ItemEntity entity) {
+            if( entity != null && entity.isAlive() && !entity.hasPickUpDelay() ) {
                 ISoldierUpgrade upgrade = UpgradeRegistry.INSTANCE.getUpgrade(entity.getItem());
-                return upgrade != null && this.taskOwner.canEntityBeSeen(entity) && this.taskOwner.canPickupUpgrade(upgrade, entity.getItem());
+                return upgrade != null && this.taskOwner.hasLineOfSight(entity) && this.taskOwner.canPickupUpgrade(upgrade, entity.getItem());
             }
 
             return false;
@@ -197,34 +197,34 @@ public abstract class EntityAISearchTarget<T extends Entity, E extends EntityCre
         }
 
         @Override
-        void setTarget(EntityItem target) {
+        void setTarget(ItemEntity target) {
             this.taskOwner.followingEntity = target;
         }
     }
 
     public static class Enemy
-            extends EntityAISearchTarget<EntityLivingBase, EntityCreature>
+            extends EntityAISearchTarget<LivingEntity, PathfinderMob>
     {
-        private final ITargetingEntity<? extends EntityCreature> taskOwner;
+        private final ITargetingEntity<? extends PathfinderMob> taskOwner;
 
-        public Enemy(ITargetingEntity<? extends EntityCreature> targetingEntity) {
-            super(targetingEntity.getEntity(), EntityLivingBase.class);
+        public Enemy(ITargetingEntity<? extends PathfinderMob> targetingEntity) {
+            super(targetingEntity.getEntity(), LivingEntity.class);
             this.taskOwner = targetingEntity;
         }
 
         @Override
-        boolean canFollow(EntityLivingBase entity) {
+        boolean canFollow(LivingEntity entity) {
             return this.taskOwner.isEnemyValid(entity);
         }
 
         @Override
         boolean hasTarget() {
-            return super.taskOwner.getAttackTarget() != null && super.taskOwner.getAttackTarget().isEntityAlive();
+            return super.taskOwner.getTarget() != null && super.taskOwner.getTarget().isAlive();
         }
 
         @Override
-        void setTarget(EntityLivingBase target) {
-            super.taskOwner.setAttackTarget(target);
+        void setTarget(LivingEntity target) {
+            super.taskOwner.setTarget(target);
         }
     }
 }

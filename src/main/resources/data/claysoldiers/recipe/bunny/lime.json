@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "claysoldiers:doll_bunny",
+  "key": {
+    "W": "minecraft:lime_wool",
+    "S": "minecraft:soul_sand"
+  },
+  "pattern": [
+    "WSW"
+  ],
+  "result": {
+    "id": "claysoldiers:doll_bunny",
+    "count": 2,
+    "components": {
+      "claysoldiers:bunny_type": "lime"
+    }
+  }
+}

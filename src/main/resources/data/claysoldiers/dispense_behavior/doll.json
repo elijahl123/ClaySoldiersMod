@@ -1,0 +1,8 @@
+[
+  {
+    "type": "claysoldiers:spawn_doll"
+  },
+  {
+    "type": "minecraft:drop_item"
+  }
+]

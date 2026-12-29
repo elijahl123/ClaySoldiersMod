@@ -8,36 +8,34 @@ package de.sanandrew.mods.claysoldiers.registry.upgrade.misc;
 
 import de.sanandrew.mods.claysoldiers.api.CsmConstants;
 import de.sanandrew.mods.claysoldiers.api.attribute.AttributeHelper;
-import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgFunctions;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgradeType;
+import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgrade;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgradeInst;
-import de.sanandrew.mods.claysoldiers.registry.upgrade.Upgrades;
-import de.sanandrew.mods.sanlib.lib.util.EntityUtils;
-import de.sanandrew.mods.sanlib.lib.util.ItemStackUtils;
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityCreature;
-import net.minecraft.entity.ai.attributes.AttributeModifier;
-import net.minecraft.init.Items;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.EnumParticleTypes;
-import net.minecraft.util.NonNullList;
-
-import javax.annotation.Nonnull;
-import java.util.UUID;
-
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.UpgradeFunctions;
+import de.sanandrew.mods.claysoldiers.registry.upgrade.Upgrades;
+import de.sanandrew.mods.claysoldiers.util.ItemStackUtils;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
+
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 @UpgradeFunctions({EnumUpgFunctions.ON_DEATH, EnumUpgFunctions.ON_ATTACK_SUCCESS, EnumUpgFunctions.ON_TICK})
 public class UpgradeEnderPearl
         implements ISoldierUpgrade
 {
-    private static final ItemStack[] UPG_ITEMS = { new ItemStack(Items.ENDER_PEARL, 1) };
+    private static final Item[] UPG_ITEMS = { Items.ENDER_PEARL };
 
     @Override
     public String getModId() {
@@ -49,13 +47,11 @@ public class UpgradeEnderPearl
         return "enderpearl";
     }
 
-    @Nonnull
     @Override
-    public ItemStack[] getStacks() {
+    public Item[] getItems() {
         return UPG_ITEMS;
     }
 
-    @Nonnull
     @Override
     public EnumUpgradeType getType(IHandedUpgradeable checker) {
         return EnumUpgradeType.MISC;
@@ -73,48 +69,48 @@ public class UpgradeEnderPearl
 
     @Override
     public void onAdded(ISoldier<?> soldier, ItemStack stack, ISoldierUpgradeInst upgradeInst) {
-        if( !soldier.getEntity().world.isRemote ) {
-            upgradeInst.getNbtData().setInteger("tickAdded", soldier.getEntity().ticksExisted);
+        if( !soldier.getEntity().level().isClientSide() ) {
+            upgradeInst.getNbtData().putInt("tickAdded", soldier.getEntity().tickCount);
             AttributeHelper.tryApplyMaxHealthModifier(soldier.getEntity(), HEALTH_BOOST);
             soldier.getEntity().heal(5.0F);
-            soldier.getEntity().playSound(SoundEvents.ENTITY_GHAST_AMBIENT, 0.2F, ((MiscUtils.RNG.randomFloat() - MiscUtils.RNG.randomFloat()) * 0.7F + 1.0F) * 2.0F);
+            soldier.getEntity().playSound(SoundEvents.GHAST_AMBIENT, 0.2F, MiscUtils.randomPitch());
             stack.shrink(1);
         }
     }
 
     @Override
     public void onAttackSuccess(ISoldier<?> soldier, ISoldierUpgradeInst upgradeInst, Entity target) {
-        upgradeInst.getNbtData().setInteger("tickAdded", soldier.getEntity().ticksExisted);
+        upgradeInst.getNbtData().putInt("tickAdded", soldier.getEntity().tickCount);
 
         if( target instanceof ISoldier ) {
             ISoldier tgtSoldier = (ISoldier) target;
-            if( !tgtSoldier.getEntity().isEntityAlive() && !tgtSoldier.hasUpgrade(Upgrades.MC_WHEATSEEDS, EnumUpgradeType.MISC) ) {
+            if( !tgtSoldier.getEntity().isAlive() && !tgtSoldier.hasUpgrade(Upgrades.MC_WHEATSEEDS, EnumUpgradeType.MISC) ) {
                 soldier.getEntity().heal(Float.MAX_VALUE);
                 tgtSoldier.getEntity().setHealth(Float.MAX_VALUE);
                 tgtSoldier.addUpgrade(this, this.getType(tgtSoldier), ItemStack.EMPTY);
-                soldier.getEntity().setAttackTarget(null);
-                tgtSoldier.getEntity().setAttackTarget(null);
+                soldier.getEntity().setTarget(null);
+                tgtSoldier.getEntity().setTarget(null);
             }
         }
     }
 
     @Override
     public void onTick(ISoldier<?> soldier, ISoldierUpgradeInst upgradeInst) {
-        EntityCreature soldierL = soldier.getEntity();
-        if( !soldierL.world.isRemote ) {
-            if( soldierL.ticksExisted - upgradeInst.getNbtData().getInteger("tickAdded") > 12_000 ) {
-                soldierL.onKillCommand();
+        PathfinderMob soldierL = soldier.getEntity();
+        if( !soldierL.level().isClientSide() ) {
+            if( soldierL.tickCount - upgradeInst.getNbtData().getIntOr("tickAdded", 0) > 12_000 ) {
+                soldierL.kill((ServerLevel) soldierL.level());
             }
 
-            if( soldierL.getAttackTarget() instanceof ISoldier && ((ISoldier) soldierL.getAttackTarget()).hasUpgrade(Upgrades.MC_ENDERPEARL, EnumUpgradeType.MISC) ) {
-                soldierL.setAttackTarget(null);
+            if( soldierL.getTarget() instanceof ISoldier && ((ISoldier) soldierL.getTarget()).hasUpgrade(Upgrades.MC_ENDERPEARL, EnumUpgradeType.MISC) ) {
+                soldierL.setTarget(null);
             }
         } else if( MiscUtils.RNG.randomInt(10) == 0 ) {
             double speedX = (MiscUtils.RNG.randomDouble() - 0.5D) * 0.5D;
             double speedY = (MiscUtils.RNG.randomDouble() - 0.5D) * 0.5D;
             double speedZ = (MiscUtils.RNG.randomDouble() - 0.5D) * 0.5D;
 
-            soldierL.world.spawnParticle(EnumParticleTypes.PORTAL, soldierL.posX, soldierL.posY + soldierL.getEyeHeight(), soldierL.posZ, speedX, speedY, speedZ);
+            soldierL.level().addParticle(ParticleTypes.PORTAL, soldierL.getX(), soldierL.getY() + soldierL.getEyeHeight(), soldierL.getZ(), speedX, speedY, speedZ);
         }
     }
 
@@ -125,6 +121,5 @@ public class UpgradeEnderPearl
         }
     }
 
-    private static final AttributeModifier HEALTH_BOOST = new AttributeModifier(UUID.fromString("12c74323-3578-4719-99f6-56086da3dd75"),
-                                                                                CsmConstants.ID + ".enderpearl_health", 5.0D, EntityUtils.ATTR_ADD_VAL_TO_BASE);
+    private static final AttributeModifier HEALTH_BOOST = new AttributeModifier(CsmConstants.id("enderpearl_health"), 5.0D, AttributeModifier.Operation.ADD_VALUE);
 }

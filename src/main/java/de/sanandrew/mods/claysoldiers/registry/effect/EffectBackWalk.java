@@ -11,9 +11,8 @@ import de.sanandrew.mods.claysoldiers.api.attribute.AttributeHelper;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.effect.ISoldierEffect;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.effect.ISoldierEffectInst;
-import net.minecraft.entity.ai.attributes.AttributeModifier;
 
-import java.util.UUID;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 
 public class EffectBackWalk
         implements ISoldierEffect
@@ -37,5 +36,5 @@ public class EffectBackWalk
         return true;
     }
 
-    private static final AttributeModifier MOVE_BACK = new AttributeModifier(UUID.fromString("351A7B3C-B4B9-4B89-91B8-F42621E918A8"), CsmConstants.ID + ".movement.backwards", -2.0D, 2);
+    private static final AttributeModifier MOVE_BACK = new AttributeModifier(CsmConstants.id("movement.backwards"), -2.0D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 }

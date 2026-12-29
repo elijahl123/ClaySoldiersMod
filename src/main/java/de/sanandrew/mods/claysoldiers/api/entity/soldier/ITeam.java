@@ -7,8 +7,9 @@
 package de.sanandrew.mods.claysoldiers.api.entity.soldier;
 
 import de.sanandrew.mods.claysoldiers.api.doll.IDollType;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.ResourceLocation;
+
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Entity;
 
 import java.util.UUID;
 
@@ -32,7 +33,7 @@ public interface ITeam
      * gets the item model for that team.
      * @return the team item model
      */
-    ResourceLocation getItemModel();
+    Identifier getItemModel();
 
     /**
      * gets the item color for that team.
@@ -46,7 +47,7 @@ public interface ITeam
      * @param id The ID of the texture to use
      * @return location to a texture
      */
-    ResourceLocation getNormalTexture(int id);
+    Identifier getNormalTexture(int id);
 
     /**
      * gets the amount of rare textures defined for this team.
@@ -62,7 +63,7 @@ public interface ITeam
      * @param id The ID of the rare texture to use
      * @return location to a texture or {@code null}, if either the index can't be used or the team has no rare texture defined
      */
-    ResourceLocation getRareTexture(int id);
+    Identifier getRareTexture(int id);
 
     /**
      * gets the amount of rare textures defined for this team.
@@ -77,7 +78,7 @@ public interface ITeam
      * @param id The ID of the rare texture to use
      * @return location to a texture or {@code null}, if either the index can't be used or the team has no rare texture defined
      */
-    ResourceLocation getUniqueTexture(int id);
+    Identifier getUniqueTexture(int id);
 
     /**
      * gets the amount of unique textures defined for this team.
@@ -91,7 +92,7 @@ public interface ITeam
      * @param texture The normal texture
      * @return true, if the normal texture is successfully registered, false otherwise
      */
-    boolean addNormalTexture(byte id, ResourceLocation texture);
+    boolean addNormalTexture(byte id, Identifier texture);
 
     /**
      * adds a new texture to be used as a rare option.
@@ -99,7 +100,7 @@ public interface ITeam
      * @param texture The rare texture
      * @return true, if the rare texture is successfully registered, false otherwise
      */
-    boolean addRareTexture(byte id, ResourceLocation texture);
+    boolean addRareTexture(byte id, Identifier texture);
 
     /**
      * adds a new texture to be used as an unique option.
@@ -107,7 +108,7 @@ public interface ITeam
      * @param texture The unique texture
      * @return true, if the unique texture is successfully registered, false otherwise
      */
-    boolean addUniqueTexture(byte id, ResourceLocation texture);
+    boolean addUniqueTexture(byte id, Identifier texture);
 
     /**
      * checks wether or not an unique texture should be enforced on spawn (e.g. a special occassion like a custom name of the soldier)

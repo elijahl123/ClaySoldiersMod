@@ -13,66 +13,65 @@ import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgrade
 import de.sanandrew.mods.claysoldiers.entity.soldier.EntityClaySoldier;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.UpgradeRegistry;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.Upgrades;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityCreature;
-import net.minecraft.entity.ai.EntityAIBase;
-import net.minecraft.entity.item.EntityItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.pathfinding.Path;
-import net.minecraft.util.math.Vec3d;
 
-public abstract class EntityAIFollowTarget<E extends EntityCreature>
-        extends EntityAIBase
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.Vec3;
+
+public abstract class EntityAIFollowTarget<E extends PathfinderMob>
+        extends CsmGoal
 {
     final E taskOwner;
 
     final double speed;
     Path path;
 
-    private Vec3d moveTowards = null;
+    private Vec3 moveTowards = null;
 
     EntityAIFollowTarget(E soldier, double speedIn) {
         this.taskOwner = soldier;
         this.speed = speedIn;
-        this.setMutexBits(MutexBits.MOTION);
+        this.setMovementFlags();
     }
 
     @Override
-    public boolean shouldExecute() {
+    public boolean canUse() {
         Entity target = this.getTarget();
-        return target != null && target.isEntityAlive() && isTargetValid() && (this.taskOwner.canEntityBeSeen(target) || this.taskOwner.hasPath());
+        return target != null && target.isAlive() && isTargetValid() && (this.taskOwner.hasLineOfSight(target) || this.taskOwner.getNavigation().isInProgress());
     }
 
     @Override
-    public void resetTask() {
-        this.taskOwner.getNavigator().clearPath();
+    public void stop() {
+        this.taskOwner.getNavigation().stop();
         this.clearTarget();
     }
 
     @Override
-    public void updateTask() {
+    public void tick() {
         Entity target = this.getTarget();
 
         if( target != null ) {
-            double tgtDist = this.taskOwner.getDistanceSq(target.posX, target.getEntityBoundingBox().minY, target.posZ);
+            double tgtDist = this.taskOwner.distanceToSqr(target.getX(), target.getBoundingBox().minY, target.getZ());
 
             if( tgtDist > 2.0D ) {
                 this.moveTowards = null;
-                this.path = this.taskOwner.getNavigator().getPathToEntityLiving(target);
+                this.path = this.taskOwner.getNavigation().createPath(target, 0);
                 if( this.path == null ) {
-                    Vec3d vec = new Vec3d(target.posX - this.taskOwner.posX, target.posY - this.taskOwner.posY, target.posZ - this.taskOwner.posZ).normalize().scale(2.0D);
-                    this.path = this.taskOwner.getNavigator().getPathToXYZ(this.taskOwner.posX + vec.x, this.taskOwner.posY + vec.y, this.taskOwner.posZ + vec.z);
+                    Vec3 vec = new Vec3(target.getX() - this.taskOwner.getX(), target.getY() - this.taskOwner.getY(), target.getZ() - this.taskOwner.getZ()).normalize().scale(2.0D);
+                    this.path = this.taskOwner.getNavigation().createPath(this.taskOwner.getX() + vec.x, this.taskOwner.getY() + vec.y, this.taskOwner.getZ() + vec.z, 0);
                 }
-            } else if( this.taskOwner.ticksExisted % 20 == 0 || this.moveTowards == null ) {
-                this.moveTowards = new Vec3d(target.posX - this.taskOwner.posX, 0, target.posZ - this.taskOwner.posZ)
-                                       .normalize().scale(this.taskOwner.getAIMoveSpeed() * 0.1D);
+            } else if( this.taskOwner.tickCount % 20 == 0 || this.moveTowards == null ) {
+                this.moveTowards = new Vec3(target.getX() - this.taskOwner.getX(), 0, target.getZ() - this.taskOwner.getZ())
+                                       .normalize().scale(this.taskOwner.getSpeed() * 0.1D);
             }
             if( this.moveTowards != null ) {
-                this.taskOwner.motionX += this.moveTowards.x;
-                this.taskOwner.motionZ += this.moveTowards.z;
+                this.taskOwner.setDeltaMovement(this.taskOwner.getDeltaMovement().add(this.moveTowards));
             }
 
-            this.taskOwner.getLookHelper().setLookPositionWithEntity(target, 30.0F, 30.0F);
+            this.taskOwner.getLookControl().setLookAt(target, 30.0F, 30.0F);
 
             this.checkAndPerformAction(target, tgtDist);
         } else {
@@ -81,8 +80,8 @@ public abstract class EntityAIFollowTarget<E extends EntityCreature>
             return;
         }
 
-        if( this.taskOwner.getNavigator().noPath() && this.path != null ) {
-            this.taskOwner.getNavigator().setPath(this.path, this.speed);
+        if( this.taskOwner.getNavigation().isDone() && this.path != null ) {
+            this.taskOwner.getNavigation().moveTo(this.path, this.speed);
         }
     }
 
@@ -103,8 +102,8 @@ public abstract class EntityAIFollowTarget<E extends EntityCreature>
 
         @Override
         boolean isTargetValid() {
-            if( this.taskOwner.followingEntity instanceof EntityItem && this.taskOwner.followingEntity.onGround ) {
-                ItemStack stack = ((EntityItem) this.taskOwner.followingEntity).getItem();
+            if( this.taskOwner.followingEntity instanceof ItemEntity && this.taskOwner.followingEntity.onGround() ) {
+                ItemStack stack = ((ItemEntity) this.taskOwner.followingEntity).getItem();
                 return ResurrectionHelper.canBeResurrected(this.taskOwner, stack);
             }
             return false;
@@ -112,13 +111,13 @@ public abstract class EntityAIFollowTarget<E extends EntityCreature>
 
         @Override
         void checkAndPerformAction(Entity entity, double dist) {
-            if( dist < 1.0F && entity instanceof EntityItem ) {
-                ItemStack stack = ((EntityItem) entity).getItem();
-                ResurrectionHelper.resurrectDoll(this.taskOwner, stack, entity.posX, entity.posY, entity.posZ);
+            if( dist < 1.0F && entity instanceof ItemEntity ) {
+                ItemStack stack = ((ItemEntity) entity).getItem();
+                ResurrectionHelper.resurrectDoll(this.taskOwner, stack, entity.getX(), entity.getY(), entity.getZ());
 
                 this.clearTarget();
                 if( stack.getCount() < 1 ) {
-                    entity.setDead();
+                    entity.discard();
                 }
             }
         }
@@ -178,7 +177,7 @@ public abstract class EntityAIFollowTarget<E extends EntityCreature>
 
         @Override
         boolean isTargetValid() {
-            return this.taskOwner.followingEntity instanceof IMount && this.taskOwner.getRidingEntity() == null
+            return this.taskOwner.followingEntity instanceof IMount && this.taskOwner.getVehicle() == null
                            && ((IMount) this.taskOwner.followingEntity).getMaxPassengers() > this.taskOwner.followingEntity.getPassengers().size();
         }
 
@@ -210,8 +209,8 @@ public abstract class EntityAIFollowTarget<E extends EntityCreature>
 
         @Override
         boolean isTargetValid() {
-            if( this.taskOwner.followingEntity instanceof EntityItem ) {
-                ItemStack stack = ((EntityItem) this.taskOwner.followingEntity).getItem();
+            if( this.taskOwner.followingEntity instanceof ItemEntity ) {
+                ItemStack stack = ((ItemEntity) this.taskOwner.followingEntity).getItem();
                 ISoldierUpgrade upg = UpgradeRegistry.INSTANCE.getUpgrade(stack);
                 return upg != null && !this.taskOwner.hasUpgrade(upg, upg.getType(this.taskOwner));
             }
@@ -221,12 +220,12 @@ public abstract class EntityAIFollowTarget<E extends EntityCreature>
 
         @Override
         void checkAndPerformAction(Entity entity, double dist) {
-            if( dist < 1.0F && this.taskOwner.followingEntity instanceof EntityItem ) {
-                EntityItem item = (EntityItem) this.taskOwner.followingEntity;
+            if( dist < 1.0F && this.taskOwner.followingEntity instanceof ItemEntity ) {
+                ItemEntity item = (ItemEntity) this.taskOwner.followingEntity;
                 this.taskOwner.pickupUpgrade(item);
                 this.clearTarget();
                 if( item.getItem().getCount() < 1 ) {
-                    item.setDead();
+                    item.discard();
                 }
             }
         }

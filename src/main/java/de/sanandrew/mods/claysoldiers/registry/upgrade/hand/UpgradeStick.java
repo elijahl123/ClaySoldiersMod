@@ -8,31 +8,30 @@ package de.sanandrew.mods.claysoldiers.registry.upgrade.hand;
 
 import de.sanandrew.mods.claysoldiers.api.CsmConstants;
 import de.sanandrew.mods.claysoldiers.api.attribute.AttributeHelper;
-import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
+import de.sanandrew.mods.claysoldiers.api.attribute.AttributeModifierRnd;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgFunctions;
+import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgradeType;
+import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgrade;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgradeInst;
-import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgradeType;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.UpgradeFunctions;
-import de.sanandrew.mods.claysoldiers.entity.attributes.AttributeModifierRnd;
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ai.attributes.AttributeModifier;
-import net.minecraft.init.Items;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.NonNullList;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
 
-import javax.annotation.Nonnull;
-import java.util.UUID;
+import net.minecraft.core.NonNullList;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 @UpgradeFunctions({EnumUpgFunctions.ON_ATTACK_SUCCESS, EnumUpgFunctions.ON_DEATH})
 public class UpgradeStick
         implements ISoldierUpgrade
 {
-    private static final ItemStack[] UPG_ITEMS = { new ItemStack(Items.STICK, 1) };
+    private static final Item[] UPG_ITEMS = { Items.STICK };
     private static final short MAX_USES = 20;
 
     @Override
@@ -46,12 +45,10 @@ public class UpgradeStick
     }
 
     @Override
-    @Nonnull
-    public ItemStack[] getStacks() {
+    public Item[] getItems() {
         return UPG_ITEMS;
     }
 
-    @Nonnull
     @Override
     public EnumUpgradeType getType(IHandedUpgradeable checker) {
         return EnumUpgradeType.MAIN_HAND;
@@ -64,32 +61,32 @@ public class UpgradeStick
 
     @Override
     public void onAdded(ISoldier<?> soldier, ItemStack stack, ISoldierUpgradeInst upgradeInst) {
-        if( !soldier.getEntity().world.isRemote ) {
-            upgradeInst.getNbtData().setShort("uses", MAX_USES);
+        if( !soldier.getEntity().level().isClientSide() ) {
+            upgradeInst.getNbtData().putShort("uses", MAX_USES);
             AttributeHelper.tryApplyAttackDmgModifier(soldier.getEntity(), ATTACK_DMG);
-            soldier.getEntity().playSound(SoundEvents.ENTITY_ITEM_PICKUP, 0.2F, ((MiscUtils.RNG.randomFloat() - MiscUtils.RNG.randomFloat()) * 0.7F + 1.0F) * 2.0F);
+            soldier.getEntity().playSound(SoundEvents.ITEM_PICKUP, 0.2F, MiscUtils.randomPitch());
             stack.shrink(1);
         }
     }
 
     @Override
     public void onAttackSuccess(ISoldier<?> soldier, ISoldierUpgradeInst upgradeInst, Entity target) {
-        short uses = (short) (upgradeInst.getNbtData().getShort("uses") - 1);
+        short uses = (short) (upgradeInst.getNbtData().getShortOr("uses", (short) 0) - 1);
         if( uses < 1 ) {
             AttributeHelper.tryRemoveAttackDmgModifier(soldier.getEntity(), ATTACK_DMG);
             soldier.destroyUpgrade(upgradeInst.getUpgrade(), upgradeInst.getUpgradeType(), false);
-            soldier.getEntity().playSound(SoundEvents.ENTITY_ITEM_BREAK, 0.8F, 0.8F + MiscUtils.RNG.randomFloat() * 0.4F);
+            soldier.getEntity().playSound(SoundEvents.ITEM_BREAK, 0.8F, 0.8F + MiscUtils.RNG.randomFloat() * 0.4F);
         } else {
-            upgradeInst.getNbtData().setShort("uses", uses);
+            upgradeInst.getNbtData().putShort("uses", uses);
         }
     }
 
     @Override
     public void onDeath(ISoldier<?> soldier, ISoldierUpgradeInst upgradeInst, DamageSource dmgSource, NonNullList<ItemStack> drops) {
-        if( upgradeInst.getNbtData().getShort("uses") >= MAX_USES ) {
+        if( upgradeInst.getNbtData().getShortOr("uses", (short) 0) >= MAX_USES ) {
             drops.add(upgradeInst.getSavedStack());
         }
     }
 
-    private static final AttributeModifier ATTACK_DMG = new AttributeModifierRnd(UUID.fromString("7455374C-2247-4EE5-B163-19728E3C7B17"), CsmConstants.ID + ".stick_upg", 2.0D, 1.0D, 0);
+    private static final AttributeModifierRnd ATTACK_DMG = new AttributeModifierRnd(CsmConstants.id("stick_upg"), 2.0D, 1.0D, AttributeModifier.Operation.ADD_VALUE);
 }

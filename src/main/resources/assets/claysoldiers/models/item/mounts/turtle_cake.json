@@ -1,7 +1,7 @@
 {
-  "parent": "item/generated",
+  "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "claysoldiers:items/mounts/turtle_base",
-    "layer1": "claysoldiers:items/mounts/turtle_cakeshell"
+    "layer0": "claysoldiers:item/mounts/turtle_base",
+    "layer1": "claysoldiers:item/mounts/turtle_cakeshell"
   }
 }

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "claysoldiers:doll_gecko",
+  "key": {
+    "T": "minecraft:dark_oak_sapling",
+    "S": "minecraft:soul_sand",
+    "B": "minecraft:birch_sapling"
+  },
+  "pattern": [
+    "T",
+    "S",
+    "B"
+  ],
+  "result": {
+    "id": "claysoldiers:doll_gecko",
+    "count": 2,
+    "components": {
+      "claysoldiers:gecko_type": "darkoak_birch"
+    }
+  }
+}

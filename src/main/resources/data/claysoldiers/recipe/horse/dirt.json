@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "claysoldiers:doll_horse",
+  "key": {
+    "B": [
+      "minecraft:dirt",
+      "minecraft:coarse_dirt",
+      "minecraft:podzol"
+    ],
+    "S": "minecraft:soul_sand"
+  },
+  "pattern": [
+    "BSB",
+    "B B"
+  ],
+  "result": {
+    "id": "claysoldiers:doll_horse",
+    "count": 2,
+    "components": {
+      "claysoldiers:horse_type": "dirt"
+    }
+  }
+}

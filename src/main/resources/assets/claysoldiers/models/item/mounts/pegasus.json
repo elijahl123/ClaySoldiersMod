@@ -1,7 +1,7 @@
 {
-  "parent": "item/generated",
+  "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "claysoldiers:items/mounts/horse",
-    "layer1": "claysoldiers:items/mounts/pegasus_wing"
+    "layer0": "claysoldiers:item/mounts/horse",
+    "layer1": "claysoldiers:item/mounts/pegasus_wing"
   }
 }

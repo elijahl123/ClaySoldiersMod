@@ -1,0 +1,27 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "claysoldiers:config",
+      "option": "resource_soldier"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "claysoldiers:doll_soldier",
+  "key": {
+    "D": "claysoldiers:doll_soldier",
+    "X": "minecraft:melon"
+  },
+  "pattern": [
+    " D ",
+    "DXD",
+    " D "
+  ],
+  "result": {
+    "id": "claysoldiers:doll_soldier",
+    "count": 4,
+    "components": {
+      "claysoldiers:team": "400beda7-3463-46e9-a01b-16d874adf728"
+    }
+  }
+}

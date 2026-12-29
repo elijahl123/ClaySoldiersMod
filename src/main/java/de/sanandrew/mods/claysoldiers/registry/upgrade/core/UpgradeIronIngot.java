@@ -8,31 +8,31 @@ package de.sanandrew.mods.claysoldiers.registry.upgrade.core;
 
 import de.sanandrew.mods.claysoldiers.api.CsmConstants;
 import de.sanandrew.mods.claysoldiers.api.attribute.AttributeHelper;
-import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgFunctions;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgradeType;
+import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgrade;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgradeInst;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.UpgradeFunctions;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.Upgrades;
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ai.attributes.AttributeModifier;
-import net.minecraft.init.Items;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.NonNullList;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
 
-import javax.annotation.Nonnull;
-import java.util.UUID;
+import net.minecraft.core.NonNullList;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 
 @UpgradeFunctions({EnumUpgFunctions.ON_DEATH, EnumUpgFunctions.ON_ATTACK_SUCCESS})
 public class UpgradeIronIngot
         implements ISoldierUpgrade
 {
-    private static final ItemStack[] UPG_ITEMS = { new ItemStack(Items.IRON_INGOT, 1) };
+    private static final Item[] UPG_ITEMS = { Items.IRON_INGOT };
 
     @Override
     public String getModId() {
@@ -44,13 +44,11 @@ public class UpgradeIronIngot
         return "ironingot";
     }
 
-    @Nonnull
     @Override
-    public ItemStack[] getStacks() {
+    public Item[] getItems() {
         return UPG_ITEMS;
     }
 
-    @Nonnull
     @Override
     public EnumUpgradeType getType(IHandedUpgradeable checker) {
         return EnumUpgradeType.CORE;
@@ -63,9 +61,9 @@ public class UpgradeIronIngot
 
     @Override
     public void onAdded(ISoldier<?> soldier, ItemStack stack, ISoldierUpgradeInst upgradeInst) {
-        if( !soldier.getEntity().world.isRemote ) {
+        if( !soldier.getEntity().level().isClientSide() ) {
             AttributeHelper.tryApplyKnockbackResModifier(soldier.getEntity(), KB_RESISTANCE);
-            soldier.getEntity().playSound(SoundEvents.ENTITY_ITEM_PICKUP, 0.2F, ((MiscUtils.RNG.randomFloat() - MiscUtils.RNG.randomFloat()) * 0.7F + 1.0F) * 2.0F);
+            soldier.getEntity().playSound(SoundEvents.ITEM_PICKUP, 0.2F, MiscUtils.randomPitch());
             stack.shrink(1);
         }
     }
@@ -74,16 +72,14 @@ public class UpgradeIronIngot
     public void onAttackSuccess(ISoldier<?> soldier, ISoldierUpgradeInst upgradeInst, Entity target) {
         if( target instanceof ISoldier ) {
             ISoldier mark = (ISoldier) target;
-            double xRatio = soldier.getEntity().posX - target.posX;
-            double zRatio = soldier.getEntity().posZ - target.posZ;
+            double xRatio = soldier.getEntity().getX() - target.getX();
+            double zRatio = soldier.getEntity().getZ() - target.getZ();
 
-            double prevMotionX = mark.getEntity().motionX;
-            if( mark.hasUpgrade(Upgrades.CR_IRONINGOT, EnumUpgradeType.CORE) ) {
-                mark.getEntity().knockBack(soldier.getEntity(), 1.6F, xRatio, zRatio);
-            } else {
-                mark.getEntity().knockBack(soldier.getEntity(), 0.8F, xRatio, zRatio);
-            }
-            mark.getEntity().motionX = prevMotionX;
+            Vec3 prevMotion = target.getDeltaMovement();
+            double strength = mark.hasUpgrade(Upgrades.CR_IRONINGOT, EnumUpgradeType.CORE) ? 1.6D : 0.8D;
+            mark.getEntity().knockback(strength, xRatio, zRatio, soldier.getEntity().damageSources().mobAttack(soldier.getEntity()), 0.0F);
+            Vec3 motion = target.getDeltaMovement();
+            target.setDeltaMovement(prevMotion.x, motion.y, motion.z);
         }
     }
 
@@ -92,5 +88,5 @@ public class UpgradeIronIngot
         drops.add(upgradeInst.getSavedStack());
     }
 
-    private static final AttributeModifier KB_RESISTANCE = new AttributeModifier(UUID.fromString("5983FC6D-F8B1-4217-8555-B5EB792281EC"), CsmConstants.ID + ".iron_ingot", 0.75D, 0);
+    private static final AttributeModifier KB_RESISTANCE = new AttributeModifier(CsmConstants.id("iron_ingot"), 0.75D, AttributeModifier.Operation.ADD_VALUE);
 }

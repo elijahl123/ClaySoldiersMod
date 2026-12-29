@@ -8,36 +8,32 @@ package de.sanandrew.mods.claysoldiers.registry.upgrade.misc;
 
 import de.sanandrew.mods.claysoldiers.api.CsmConstants;
 import de.sanandrew.mods.claysoldiers.api.entity.IDisruptable;
-import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgFunctions;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgradeType;
+import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgrade;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgradeInst;
+import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.UpgradeFunctions;
 import de.sanandrew.mods.claysoldiers.util.ClaySoldiersMod;
 import de.sanandrew.mods.claysoldiers.util.EnumParticle;
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityCreature;
-import net.minecraft.init.Blocks;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.NonNullList;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
+
+import net.minecraft.core.NonNullList;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.apache.commons.lang3.mutable.MutableFloat;
-
-import javax.annotation.Nonnull;
-
-import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.UpgradeFunctions;
-
-import java.util.Objects;
 
 @UpgradeFunctions({EnumUpgFunctions.ON_DAMAGED, EnumUpgFunctions.ON_DEATH})
 public class UpgradeBrownMushroom
         implements ISoldierUpgrade
 {
-    private static final ItemStack[] UPG_ITEMS = new ItemStack[] { new ItemStack(Blocks.BROWN_MUSHROOM) };
+    private static final Item[] UPG_ITEMS = { Items.BROWN_MUSHROOM };
     private static final short MAX_USES = 2;
 
     @Override
@@ -51,12 +47,10 @@ public class UpgradeBrownMushroom
     }
 
     @Override
-    @Nonnull
-    public ItemStack[] getStacks() {
+    public Item[] getItems() {
         return UPG_ITEMS;
     }
 
-    @Nonnull
     @Override
     public EnumUpgradeType getType(IHandedUpgradeable checker) {
         return EnumUpgradeType.MISC;
@@ -64,38 +58,37 @@ public class UpgradeBrownMushroom
 
     @Override
     public void onAdded(ISoldier<?> soldier, ItemStack stack, ISoldierUpgradeInst upgradeInst) {
-        if( !soldier.getEntity().world.isRemote ) {
-            upgradeInst.getNbtData().setShort("uses", MAX_USES);
+        if( !soldier.getEntity().level().isClientSide() ) {
+            upgradeInst.getNbtData().putShort("uses", MAX_USES);
 
-            soldier.getEntity().playSound(SoundEvents.ENTITY_ITEM_PICKUP, 0.2F, ((MiscUtils.RNG.randomFloat() - MiscUtils.RNG.randomFloat()) * 0.7F + 1.0F) * 2.0F);
+            soldier.getEntity().playSound(SoundEvents.ITEM_PICKUP, 0.2F, MiscUtils.randomPitch());
             stack.shrink(1);
         }
     }
 
     @Override
     public void onDamaged(ISoldier<?> soldier, ISoldierUpgradeInst upgradeInst, Entity attacker, DamageSource dmgSource, MutableFloat damage) {
-        EntityCreature entity = soldier.getEntity();
-        if( entity.getHealth() < soldier.getEntity().getMaxHealth() * 0.25F && !entity.world.isRemote && dmgSource != IDisruptable.DISRUPT_DAMAGE ) {
-            short uses = (short) (upgradeInst.getNbtData().getShort("uses") - 1);
+        PathfinderMob entity = soldier.getEntity();
+        if( entity.getHealth() < soldier.getEntity().getMaxHealth() * 0.25F && !entity.level().isClientSide() && !IDisruptable.isDisruptDamage(dmgSource) ) {
+            short uses = (short) (upgradeInst.getNbtData().getShortOr("uses", (short) 0) - 1);
             soldier.getEntity().heal(10.0F);
             if( uses < 1 ) {
                 soldier.destroyUpgrade(upgradeInst.getUpgrade(), upgradeInst.getUpgradeType(), true);
             } else {
-                upgradeInst.getNbtData().setShort("uses", uses);
+                upgradeInst.getNbtData().putShort("uses", uses);
             }
 
-            entity.playSound(SoundEvents.ENTITY_PLAYER_BURP, 0.8F, 0.8F + MiscUtils.RNG.randomFloat() * 0.4F);
+            entity.playSound(SoundEvents.PLAYER_BURP, 0.8F, 0.8F + MiscUtils.RNG.randomFloat() * 0.4F);
 
             ItemStack stack = upgradeInst.getSavedStack();
-            ClaySoldiersMod.proxy.spawnParticle(EnumParticle.ITEM_BREAK, entity.world.provider.getDimension(), entity.posX, entity.posY + entity.getEyeHeight(), entity.posZ,
-                                                Item.getIdFromItem(stack.getItem()), stack.getItemDamage(),
-                                                stack.hasTagCompound() ? Objects.requireNonNull(stack.getTagCompound()).toString() : "");
+            ClaySoldiersMod.proxy.spawnParticle(EnumParticle.ITEM_BREAK, entity.level(), entity.getX(), entity.getY() + entity.getEyeHeight(), entity.getZ(),
+                                                stack);
         }
     }
 
     @Override
     public void onDeath(ISoldier<?> soldier, ISoldierUpgradeInst upgradeInst, DamageSource dmgSource, NonNullList<ItemStack> drops) {
-        if( upgradeInst.getNbtData().getShort("uses") >= MAX_USES ) {
+        if( upgradeInst.getNbtData().getShortOr("uses", (short) 0) >= MAX_USES ) {
             drops.add(upgradeInst.getSavedStack());
         }
     }

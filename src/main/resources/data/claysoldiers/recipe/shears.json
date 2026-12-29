@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "claysoldiers:shear_blade",
+    "claysoldiers:shear_blade"
+  ],
+  "result": {
+    "id": "minecraft:shears"
+  }
+}

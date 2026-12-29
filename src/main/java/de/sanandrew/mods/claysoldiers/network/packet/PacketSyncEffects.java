@@ -6,115 +6,87 @@
    *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.network.packet;
 
+import de.sanandrew.mods.claysoldiers.api.CsmConstants;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.effect.ISoldierEffect;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.effect.ISoldierEffectInst;
 import de.sanandrew.mods.claysoldiers.entity.soldier.EntityClaySoldier;
 import de.sanandrew.mods.claysoldiers.registry.effect.EffectRegistry;
-import de.sanandrew.mods.sanlib.lib.network.AbstractMessage;
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import de.sanandrew.mods.sanlib.lib.util.UuidUtils;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraftforge.fml.common.network.ByteBufUtils;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
+import de.sanandrew.mods.claysoldiers.util.UuidUtils;
 
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
 
-public class PacketSyncEffects
-        extends AbstractMessage<PacketSyncEffects>
+import java.util.Collection;
+import java.util.List;
+
+/** Adds effects to or removes them from a soldier on the client. */
+public record PacketSyncEffects(int soldierId, boolean add, List<Entry> effects)
+        implements CustomPacketPayload
 {
-    private int soldierId;
-    private ISoldierEffect[] effects;
-    private Integer[] durations;
-    private boolean add;
-    private final Map<ISoldierEffect, NBTTagCompound> effectNBT = new HashMap<>();
+    public static final CustomPacketPayload.Type<PacketSyncEffects> TYPE = new CustomPacketPayload.Type<>(CsmConstants.id("sync_effects"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, PacketSyncEffects> STREAM_CODEC =
+            StreamCodec.composite(ByteBufCodecs.VAR_INT, PacketSyncEffects::soldierId,
+                                  ByteBufCodecs.BOOL, PacketSyncEffects::add,
+                                  Entry.STREAM_CODEC.apply(ByteBufCodecs.list()), PacketSyncEffects::effects,
+                                  PacketSyncEffects::new);
 
-    public PacketSyncEffects() { }
+    public static PacketSyncEffects create(EntityClaySoldier soldier, boolean add, Collection<ISoldierEffectInst> effects) {
+        return new PacketSyncEffects(soldier.getId(), add, effects.stream().map(inst -> new Entry(inst.getEffect(), inst.getDurationLeft(), inst.getNbtData().copy())).toList());
+    }
 
-    public PacketSyncEffects(EntityClaySoldier soldier, boolean add, ISoldierEffectInst... effects) {
-        this.add = add;
-        this.effects = Arrays.stream(effects).map(ISoldierEffectInst::getEffect).toArray(ISoldierEffect[]::new);
-        this.durations = Arrays.stream(effects).map(ISoldierEffectInst::getDurationLeft).toArray(Integer[]::new);
-
-        this.soldierId = soldier.getEntityId();
-        if( this.add ) {
-            Arrays.stream(this.effects).forEach(entry -> {
-                if( entry.syncNbtData() ) {
-                    this.effectNBT.put(entry, soldier.getEffectInstance(entry).getNbtData());
+    public void handle(Level level) {
+        if( level.getEntity(this.soldierId) instanceof EntityClaySoldier soldier ) {
+            for( Entry entry : this.effects ) {
+                if( entry.effect == null ) {
+                    continue;
                 }
-            });
-        }
-    }
 
-    @Override
-    public void handleClientMessage(PacketSyncEffects pkt, EntityPlayer player) {
-        Entity entity = player.world.getEntityByID(pkt.soldierId);
-        if( entity instanceof EntityClaySoldier ) {
-            pkt.applyEffects((EntityClaySoldier) entity);
-        }
-    }
-
-    public void applyEffects(EntityClaySoldier soldier) {
-        for( int i = 0, max = this.effects.length; i < max; i++ ) {
-            ISoldierEffect eff = this.effects[i];
-            int duration = this.durations[i];
-            if( eff != null && this.add ) {
-                ISoldierEffectInst inst = soldier.addEffect(eff, duration);
-                if( this.effectNBT.containsKey(eff) ) {
-                    inst.setNbtData(this.effectNBT.get(eff));
-                }
-            } else {
-                soldier.expireEffect(eff);
-            }
-        }
-    }
-
-    @Override
-    public void handleServerMessage(PacketSyncEffects pkt, EntityPlayer player) { }
-
-    @Override
-    public void fromBytes(ByteBuf buf) {
-        this.add = buf.readBoolean();
-        this.soldierId = buf.readInt();
-        this.effects = new ISoldierEffect[buf.readInt()];
-        this.durations = new Integer[this.effects.length];
-
-        for( int i = 0, max = this.effects.length; i < max; i++ ) {
-            String idStr = ByteBufUtils.readUTF8String(buf);
-            if( UuidUtils.isStringUuid(idStr) ) {
-                this.effects[i] = EffectRegistry.INSTANCE.getEffect(UUID.fromString(idStr));
-                this.durations[i] = buf.readInt();
-
-                if( this.add && this.effects[i].syncNbtData() ) {
-                    NBTTagCompound newNbt = new NBTTagCompound();
-                    this.effects[i].readSyncData(buf, newNbt);
-                    this.effectNBT.put(this.effects[i], newNbt);
+                if( this.add ) {
+                    ISoldierEffectInst inst = soldier.addEffect(entry.effect, entry.duration);
+                    if( entry.effect.syncNbtData() ) {
+                        inst.setNbtData(entry.nbt);
+                    }
+                } else {
+                    soldier.expireEffect(entry.effect);
                 }
             }
         }
     }
 
     @Override
-    public void toBytes(ByteBuf buf) {
-        buf.writeBoolean(this.add);
-        buf.writeInt(this.soldierId);
-        buf.writeInt(this.effects.length);
+    public CustomPacketPayload.Type<PacketSyncEffects> type() {
+        return TYPE;
+    }
 
-        for( int i = 0, max = this.effects.length; i < max; i++ ) {
-            ISoldierEffect eff = this.effects[i];
-            int duration = this.durations[i];
-            UUID id = EffectRegistry.INSTANCE.getId(eff);
+    /** The effect is <tt>null</tt>, if it isn't known by the receiver. */
+    public record Entry(@Nullable ISoldierEffect effect, int duration, CompoundTag nbt)
+    {
+        private static final StreamCodec<RegistryFriendlyByteBuf, Entry> STREAM_CODEC = StreamCodec.of(Entry::write, Entry::read);
 
-            ByteBufUtils.writeUTF8String(buf, MiscUtils.defIfNull(id, UuidUtils.EMPTY_UUID).toString());
-            buf.writeInt(duration);
-
-            if( this.add && this.effectNBT.containsKey(eff) ) {
-                eff.writeSyncData(buf, this.effectNBT.get(eff));
+        private static void write(RegistryFriendlyByteBuf buf, Entry entry) {
+            UUIDUtil.STREAM_CODEC.encode(buf, MiscUtils.defIfNull(entry.effect == null ? null : EffectRegistry.INSTANCE.getId(entry.effect), UuidUtils.EMPTY_UUID));
+            buf.writeVarInt(entry.duration);
+            if( entry.effect != null && entry.effect.syncNbtData() ) {
+                entry.effect.writeSyncData(buf, entry.nbt);
             }
+        }
+
+        private static Entry read(RegistryFriendlyByteBuf buf) {
+            ISoldierEffect effect = EffectRegistry.INSTANCE.getEffect(UUIDUtil.STREAM_CODEC.decode(buf));
+            int duration = buf.readVarInt();
+            CompoundTag nbt = new CompoundTag();
+            if( effect != null && effect.syncNbtData() ) {
+                effect.readSyncData(buf, nbt);
+            }
+
+            return new Entry(effect, duration, nbt);
         }
     }
 }

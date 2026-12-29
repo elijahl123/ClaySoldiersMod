@@ -6,10 +6,9 @@
    *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade;
 
-import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgrade;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 
-import javax.annotation.Nullable;
 import java.util.List;
 import java.util.UUID;
 

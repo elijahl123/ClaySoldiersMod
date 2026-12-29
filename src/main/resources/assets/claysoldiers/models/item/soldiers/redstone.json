@@ -1,6 +1,6 @@
 {
-  "parent": "item/generated",
+  "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "claysoldiers:items/soldiers/redstone"
+    "layer0": "claysoldiers:item/soldiers/redstone"
   }
 }

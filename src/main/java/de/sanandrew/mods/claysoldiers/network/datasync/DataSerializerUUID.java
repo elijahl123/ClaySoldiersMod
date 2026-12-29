@@ -6,40 +6,21 @@
    *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.network.datasync;
 
-import net.minecraft.network.PacketBuffer;
-import net.minecraft.network.datasync.DataParameter;
-import net.minecraft.network.datasync.DataSerializer;
-import net.minecraft.network.datasync.DataSerializers;
+import de.sanandrew.mods.claysoldiers.api.CsmConstants;
+
+import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityDataRegistry;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.syncher.EntityDataSerializer;
 
 import java.util.UUID;
 
-public class DataSerializerUUID
-        implements DataSerializer<UUID>
+public final class DataSerializerUUID
 {
-    public static final DataSerializerUUID INSTANCE = new DataSerializerUUID();
+    public static final EntityDataSerializer<UUID> INSTANCE = EntityDataSerializer.forValueType(UUIDUtil.STREAM_CODEC);
 
-    @Override
-    public void write(PacketBuffer buf, UUID value) {
-        buf.writeLong(value.getMostSignificantBits());
-        buf.writeLong(value.getLeastSignificantBits());
-    }
-
-    @Override
-    public UUID read(PacketBuffer buf) {
-        return new UUID(buf.readLong(), buf.readLong());
-    }
-
-    @Override
-    public DataParameter<UUID> createKey(int id) {
-        return new DataParameter<>(id, this);
-    }
-
-    @Override
-    public UUID copyValue(UUID value) {
-        return new UUID(value.getMostSignificantBits(), value.getLeastSignificantBits());
-    }
+    private DataSerializerUUID() { }
 
     public static void initialize() {
-        DataSerializers.registerSerializer(INSTANCE);
+        FabricEntityDataRegistry.register(CsmConstants.id("uuid"), INSTANCE);
     }
 }

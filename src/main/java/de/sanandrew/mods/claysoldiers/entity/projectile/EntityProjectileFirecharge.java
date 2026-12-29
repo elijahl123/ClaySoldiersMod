@@ -8,23 +8,26 @@ package de.sanandrew.mods.claysoldiers.entity.projectile;
 
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgradeType;
+import de.sanandrew.mods.claysoldiers.entity.EntityRegistry;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.Upgrades;
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import net.minecraft.entity.Entity;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.SoundEvent;
-import net.minecraft.world.World;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
+
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.Level;
 
 public class EntityProjectileFirecharge
         extends EntityClayProjectile
 {
-    public EntityProjectileFirecharge(World world) {
-        super(world);
+    public EntityProjectileFirecharge(EntityType<? extends EntityProjectileFirecharge> entityType, Level level) {
+        super(entityType, level);
     }
 
-    public EntityProjectileFirecharge(World world, Entity shooter, Entity target) {
-        super(world, shooter, target);
+    public EntityProjectileFirecharge(Level level, Entity shooter, Entity target) {
+        super(EntityRegistry.PROJECTILE_FIRECHARGE, level, shooter, target);
     }
 
     @Override
@@ -49,7 +52,7 @@ public class EntityProjectileFirecharge
 
     @Override
     public SoundEvent getRicochetSound() {
-        return SoundEvents.ENTITY_GHAST_SHOOT;
+        return SoundEvents.GHAST_SHOOT;
     }
 
     @Override
@@ -59,8 +62,7 @@ public class EntityProjectileFirecharge
 
     @Override
     public void onPostHit(Entity e, DamageSource dmgSource) {
-        if( e != null ) {
-            e.setFire(this.shooterCache instanceof ISoldier && ((ISoldier) this.shooterCache).hasUpgrade(Upgrades.EM_COAL, EnumUpgradeType.ENHANCEMENT) ? 10 : 5);
-        }
+        boolean hasCoal = this.getShooter() instanceof ISoldier<?> soldier && soldier.hasUpgrade(Upgrades.EM_COAL, EnumUpgradeType.ENHANCEMENT);
+        e.igniteForSeconds(hasCoal ? 10.0F : 5.0F);
     }
 }

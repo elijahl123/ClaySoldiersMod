@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "claysoldiers:disruptor",
+  "key": {
+    "S": "#c:rods/wooden",
+    "C": "minecraft:clay_ball",
+    "M": "#c:obsidians/normal",
+    "R": "#c:dusts/redstone"
+  },
+  "pattern": [
+    " S ",
+    "CMC",
+    "CRC"
+  ],
+  "result": {
+    "id": "claysoldiers:disruptor",
+    "components": {
+      "claysoldiers:disruptor_type": "unbreaking"
+    }
+  }
+}

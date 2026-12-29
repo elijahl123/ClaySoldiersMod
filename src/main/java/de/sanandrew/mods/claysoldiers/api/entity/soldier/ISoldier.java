@@ -13,16 +13,16 @@ import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgradeType
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgrade;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgradeInst;
-import net.minecraft.entity.EntityCreature;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.ai.EntityAIBase;
-import net.minecraft.item.ItemStack;
 
-import javax.annotation.Nonnull;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.item.ItemStack;
+
 import java.util.List;
 import java.util.UUID;
 
-public interface ISoldier<T extends EntityCreature & ISoldier<T>>
+public interface ISoldier<T extends PathfinderMob & ISoldier<T>>
         extends IDisruptable, IHandedUpgradeable
 {
     void expireEffect(ISoldierEffect effect);
@@ -41,7 +41,7 @@ public interface ISoldier<T extends EntityCreature & ISoldier<T>>
 
     ISoldierEffectInst getEffectInstance(ISoldierEffect entry);
 
-    void removeTask(EntityAIBase task);
+    void removeTask(Goal task);
 
     void setBreathableUnderwater(boolean breathable);
 
@@ -63,9 +63,9 @@ public interface ISoldier<T extends EntityCreature & ISoldier<T>>
 
     void destroyUpgrade(ISoldierUpgrade upgrade, EnumUpgradeType type, boolean silent);
 
-    ISoldierUpgradeInst addUpgrade(ISoldierUpgrade upgrade, @Nonnull ItemStack stack);
+    ISoldierUpgradeInst addUpgrade(ISoldierUpgrade upgrade, ItemStack stack);
 
-    ISoldierUpgradeInst addUpgrade(ISoldierUpgrade upgrade, EnumUpgradeType type, @Nonnull ItemStack stack);
+    ISoldierUpgradeInst addUpgrade(ISoldierUpgrade upgrade, EnumUpgradeType type, ItemStack stack);
 
     ISoldierUpgradeInst getUpgradeInstance(UUID upgradeId, EnumUpgradeType type);
 
@@ -79,7 +79,7 @@ public interface ISoldier<T extends EntityCreature & ISoldier<T>>
 
     boolean hasUpgrade(ISoldierUpgrade upgrade, EnumUpgradeType type);
 
-    boolean isEnemyValid(EntityLivingBase entity);
+    boolean isEnemyValid(LivingEntity entity);
 
     double getChasingPosX(float partTicks);
 

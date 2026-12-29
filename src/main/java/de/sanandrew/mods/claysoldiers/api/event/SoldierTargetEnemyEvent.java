@@ -7,22 +7,47 @@
 package de.sanandrew.mods.claysoldiers.api.event;
 
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraftforge.event.entity.EntityEvent;
-import net.minecraftforge.fml.common.eventhandler.Event;
 
-@Event.HasResult
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.EventFactory;
+import net.minecraft.util.TriState;
+import net.minecraft.world.entity.LivingEntity;
+
+/**
+ * Fired when a soldier wants to attack a target. {@link TriState#TRUE} forces the target to be valid, {@link TriState#FALSE} forces it to be invalid
+ * and {@link TriState#DEFAULT} uses the default team check.
+ */
 public class SoldierTargetEnemyEvent
-        extends EntityEvent
 {
+    public static final Event<Callback> EVENT = EventFactory.createArrayBacked(Callback.class, callbacks -> event -> {
+        for( Callback callback : callbacks ) {
+            callback.onTargetingEnemy(event);
+        }
+    });
+
     public final ISoldier<?> attacker;
-    public final EntityLivingBase target;
+    public final LivingEntity target;
     public final boolean autoTargeted;
 
-    public SoldierTargetEnemyEvent(ISoldier<?> attacker, EntityLivingBase target, boolean autoTargeted) {
-        super(attacker.getEntity());
+    private TriState result = TriState.DEFAULT;
+
+    public SoldierTargetEnemyEvent(ISoldier<?> attacker, LivingEntity target, boolean autoTargeted) {
         this.attacker = attacker;
         this.target = target;
         this.autoTargeted = autoTargeted;
+    }
+
+    public TriState getResult() {
+        return this.result;
+    }
+
+    public void setResult(TriState result) {
+        this.result = result;
+    }
+
+    @FunctionalInterface
+    public interface Callback
+    {
+        void onTargetingEnemy(SoldierTargetEnemyEvent event);
     }
 }

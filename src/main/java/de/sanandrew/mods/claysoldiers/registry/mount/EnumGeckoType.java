@@ -8,19 +8,19 @@ package de.sanandrew.mods.claysoldiers.registry.mount;
 
 import de.sanandrew.mods.claysoldiers.api.CsmConstants;
 import de.sanandrew.mods.claysoldiers.api.doll.IDollType;
+import de.sanandrew.mods.claysoldiers.config.ConfigCategory;
+import de.sanandrew.mods.claysoldiers.config.ConfigValue;
 import de.sanandrew.mods.claysoldiers.item.ItemRegistry;
-import de.sanandrew.mods.claysoldiers.util.CsmConfig;
-import de.sanandrew.mods.sanlib.lib.util.config.Category;
-import de.sanandrew.mods.sanlib.lib.util.config.EnumExclude;
-import de.sanandrew.mods.sanlib.lib.util.config.Range;
-import de.sanandrew.mods.sanlib.lib.util.config.Value;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.ResourceLocation;
-import net.minecraftforge.common.config.Configuration;
 
-@Category(value = EnumGeckoType.CFG_CAT, comment = "Gecko entity configuration")
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.Locale;
+
+@ConfigCategory(name = "geckos", comment = "Gecko entity configuration")
 public enum EnumGeckoType
-        implements IDollType
+        implements IDollType, StringRepresentable
 {
     OAK_OAK(true, 0x4E9C39, 0x7F6139, "oak", "oak"),
     OAK_PINE(true, 0x4E9C39, 0x2E1D0A, "oak", "pine"),
@@ -59,21 +59,19 @@ public enum EnumGeckoType
     DARKOAK_ACACIA(true, 0x459633, 0x846412, "darkoak", "acacia"),
     DARKOAK_DARKOAK(true, 0x459633, 0x442D12, "darkoak", "darkoak"),
 
-    @EnumExclude
     UNKNOWN(false, 0x0, 0x0, null, null);
 
-    public static final String CFG_CAT = CsmConfig.Entities.CAT_NAME + Configuration.CATEGORY_SPLITTER + "geckos";
     public static final EnumGeckoType[] VALUES = values();
 
-    @Value(comment = "Maximum health of this type of gecko", range = @Range(minD = 0.0D, maxD = 1024.0D))
+    @ConfigValue(comment = "Maximum health of this type of gecko", min = 0, max = 1024)
     public float maxHealth;
-    @Value(comment = "Movement speed of this type of gecko", range = @Range(minD = 0.0D, maxD = 256.0D))
+    @ConfigValue(comment = "Movement speed of this type of gecko", min = 0, max = 256)
     public float movementSpeed;
     public final boolean visible;
     public final int itemColorBody;
     public final int itemColorSpots;
-    public final ResourceLocation textureBody;
-    public final ResourceLocation textureSpots;
+    public final Identifier textureBody;
+    public final Identifier textureSpots;
 
     EnumGeckoType(boolean visible, int itemColorBody, int itemColorSpots, String textureBody, String textureSpots) {
         this.maxHealth = 20.0F;
@@ -81,8 +79,8 @@ public enum EnumGeckoType
         this.visible = visible;
         this.itemColorBody = itemColorBody;
         this.itemColorSpots = itemColorSpots;
-        this.textureBody = new ResourceLocation(CsmConstants.ID, String.format("textures/entities/mount/gecko/body_%s.png", textureBody));
-        this.textureSpots = new ResourceLocation(CsmConstants.ID, String.format("textures/entities/mount/gecko/spots_%s.png", textureSpots));
+        this.textureBody = CsmConstants.id(String.format("textures/entities/mount/gecko/body_%s.png", textureBody));
+        this.textureSpots = CsmConstants.id(String.format("textures/entities/mount/gecko/spots_%s.png", textureSpots));
     }
 
     @Override
@@ -93,6 +91,11 @@ public enum EnumGeckoType
     @Override
     public boolean isValid() {
         return this != UNKNOWN;
+    }
+
+    @Override
+    public String getSerializedName() {
+        return this.name().toLowerCase(Locale.ROOT);
     }
 
     @Override

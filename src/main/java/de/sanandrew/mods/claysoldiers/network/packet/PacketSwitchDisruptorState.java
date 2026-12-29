@@ -1,59 +1,43 @@
 /* ******************************************************************************************************************
- * Authors:   SanAndreasP
- * Copyright: SanAndreasP
- * License:   Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
- *                http://creativecommons.org/licenses/by-nc-sa/4.0/
- *******************************************************************************************************************/
+   * Authors:   SanAndreasP
+   * Copyright: SanAndreasP
+   * License:   Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+   *                http://creativecommons.org/licenses/by-nc-sa/4.0/
+   *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.network.packet;
 
+import de.sanandrew.mods.claysoldiers.api.CsmConstants;
 import de.sanandrew.mods.claysoldiers.api.entity.IDisruptable;
 import de.sanandrew.mods.claysoldiers.item.ItemDisruptor;
 import de.sanandrew.mods.claysoldiers.item.ItemRegistry;
-import de.sanandrew.mods.sanlib.lib.network.AbstractMessage;
-import de.sanandrew.mods.sanlib.lib.util.ItemStackUtils;
+import de.sanandrew.mods.claysoldiers.util.ItemStackUtils;
+
 import io.netty.buffer.ByteBuf;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.ItemStack;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 
-public class PacketSwitchDisruptorState
-        extends AbstractMessage<PacketSwitchDisruptorState>
+/** Sent to the server when the player switches the mode of the disruptor. */
+public record PacketSwitchDisruptorState(boolean forward)
+        implements CustomPacketPayload
 {
-    private boolean forward;
+    public static final CustomPacketPayload.Type<PacketSwitchDisruptorState> TYPE = new CustomPacketPayload.Type<>(CsmConstants.id("switch_disruptor_state"));
+    public static final StreamCodec<ByteBuf, PacketSwitchDisruptorState> STREAM_CODEC =
+            StreamCodec.composite(ByteBufCodecs.BOOL, PacketSwitchDisruptorState::forward, PacketSwitchDisruptorState::new);
 
-    public PacketSwitchDisruptorState() { }
-
-    public PacketSwitchDisruptorState(boolean forward) {
-        this.forward = forward;
-    }
-
-    @Override
-    public void handleClientMessage(PacketSwitchDisruptorState packet, EntityPlayer player) { }
-
-    @Override
-    public void handleServerMessage(PacketSwitchDisruptorState packet, EntityPlayer player) {
-        ItemStack stack = player.inventory.getCurrentItem();
+    public void handle(Player player) {
+        ItemStack stack = player.getMainHandItem();
         if( ItemStackUtils.isItem(stack, ItemRegistry.DISRUPTOR) ) {
-            int stateId = ItemDisruptor.getState(stack).ordinal();
-            int maxStateId = IDisruptable.DisruptState.VALUES.length - 1;
-            if( packet.forward && stateId == maxStateId ) {
-                stateId = 0;
-            } else if( !packet.forward && stateId == 0 ) {
-                stateId = maxStateId;
-            } else {
-                stateId = stateId + (packet.forward ? 1 : -1);
-            }
+            int states = IDisruptable.DisruptState.VALUES.length;
+            int stateId = Math.floorMod(ItemDisruptor.getState(stack).ordinal() + (this.forward ? 1 : -1), states);
             ItemDisruptor.setState(stack, IDisruptable.DisruptState.VALUES[stateId]);
-            player.inventoryContainer.detectAndSendChanges();
         }
     }
 
     @Override
-    public void fromBytes(ByteBuf buf) {
-        this.forward = buf.readBoolean();
-    }
-
-    @Override
-    public void toBytes(ByteBuf buf) {
-        buf.writeBoolean(this.forward);
+    public CustomPacketPayload.Type<PacketSwitchDisruptorState> type() {
+        return TYPE;
     }
 }

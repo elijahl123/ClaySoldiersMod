@@ -1,6 +1,6 @@
 {
-  "parent": "item/generated",
+  "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "claysoldiers:items/starfruit_studs"
+    "layer0": "claysoldiers:item/starfruit_studs"
   }
 }

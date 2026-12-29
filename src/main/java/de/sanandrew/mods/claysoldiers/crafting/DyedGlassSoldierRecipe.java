@@ -6,142 +6,69 @@
    *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.crafting;
 
-import de.sanandrew.mods.claysoldiers.item.ItemRegistry;
 import de.sanandrew.mods.claysoldiers.registry.team.TeamRegistry;
 import de.sanandrew.mods.claysoldiers.registry.team.Teams;
-import de.sanandrew.mods.sanlib.lib.util.ItemStackUtils;
-import net.minecraft.inventory.InventoryCrafting;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.crafting.IRecipe;
-import net.minecraft.util.NonNullList;
-import net.minecraft.world.World;
-import net.minecraftforge.oredict.OreDictionary;
-import net.minecraftforge.registries.IForgeRegistryEntry;
+import de.sanandrew.mods.claysoldiers.util.ItemStackUtils;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
-import java.util.Arrays;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import org.jspecify.annotations.Nullable;
+
+import java.util.Objects;
 import java.util.UUID;
 
+/** Turns any amount of soldier dolls into glass soldier dolls with a single stained glass. */
 public class DyedGlassSoldierRecipe
-        extends IForgeRegistryEntry.Impl<IRecipe>
-        implements IRecipe
+        extends SoldierRecipe
 {
-    private int dyedCount;
-    @Nonnull
-    private ItemStack resultItem = ItemStack.EMPTY;
+    private static final DyedGlassSoldierRecipe INSTANCE = new DyedGlassSoldierRecipe();
+    public static final RecipeSerializer<DyedGlassSoldierRecipe> SERIALIZER = new RecipeSerializer<>(MapCodec.unit(INSTANCE), StreamCodec.unit(INSTANCE));
 
-    public static final UUID[] TEAMS = {
-            Teams.SOLDIER_GLASSBLACK,
-            Teams.SOLDIER_GLASSRED,
-            Teams.SOLDIER_GLASSGREEN,
-            Teams.SOLDIER_GLASSBROWN,
-            Teams.SOLDIER_GLASSBLUE,
-            Teams.SOLDIER_GLASSPURPLE,
-            Teams.SOLDIER_GLASSCYAN,
-            Teams.SOLDIER_GLASSLIGHTGRAY,
-            Teams.SOLDIER_GLASSGRAY,
-            Teams.SOLDIER_GLASSPINK,
-            Teams.SOLDIER_GLASSLIME,
-            Teams.SOLDIER_GLASSYELLOW,
-            Teams.SOLDIER_GLASSLIGHTBLUE,
-            Teams.SOLDIER_GLASSMAGENTA,
-            Teams.SOLDIER_GLASSORANGE,
-            Teams.SOLDIER_GLASSWHITE,
-            };
-
-    public static final String[] COLORS = {
-            "blockGlassBlack",
-            "blockGlassRed",
-            "blockGlassGreen",
-            "blockGlassBrown",
-            "blockGlassBlue",
-            "blockGlassPurple",
-            "blockGlassCyan",
-            "blockGlassLightGray",
-            "blockGlassGray",
-            "blockGlassPink",
-            "blockGlassLime",
-            "blockGlassYellow",
-            "blockGlassLightBlue",
-            "blockGlassMagenta",
-            "blockGlassOrange",
-            "blockGlassWhite"
-    };
-
-    @Override
-    public boolean matches(InventoryCrafting inv, World worldIn) {
-        int colorId = -1;
-        this.dyedCount = 0;
-        this.resultItem = ItemStack.EMPTY;
-
-        invLoop:
-        for( int i = 0, max = inv.getSizeInventory(); i < max; i++ ) {
-            ItemStack invStack = inv.getStackInSlot(i);
-
-            if( !ItemStackUtils.isValid(invStack) ) {
-                continue;
-            }
-
-            if( colorId < 0 ) {
-                int[] oreIds = OreDictionary.getOreIDs(invStack);
-                for( int oreId : oreIds ) {
-                    String oreName = OreDictionary.getOreName(oreId);
-                    if( oreName.startsWith("blockGlass") ) {
-                        colorId = Arrays.asList(COLORS).indexOf(oreName);
-                        if( colorId >= 0 ) {
-                            continue invLoop;
-                        }
-                    }
-                }
-            }
-
-            if( ItemStackUtils.isItem(invStack, ItemRegistry.DOLL_SOLDIER) ) {
-                this.dyedCount++;
-            } else if( ItemStackUtils.isValid(invStack) ) {
-                return false;
-            }
-        }
-
-        if( colorId < 0 || this.dyedCount < 1 ) {
-            return false;
-        }
-
-        this.resultItem = TeamRegistry.INSTANCE.setTeam(new ItemStack(ItemRegistry.DOLL_SOLDIER, dyedCount), TEAMS[colorId]);
-        return true;
+    public static UUID getTeam(DyeColor color) {
+        return switch( color ) {
+            case BLACK -> Teams.SOLDIER_GLASSBLACK;
+            case RED -> Teams.SOLDIER_GLASSRED;
+            case GREEN -> Teams.SOLDIER_GLASSGREEN;
+            case BROWN -> Teams.SOLDIER_GLASSBROWN;
+            case BLUE -> Teams.SOLDIER_GLASSBLUE;
+            case PURPLE -> Teams.SOLDIER_GLASSPURPLE;
+            case CYAN -> Teams.SOLDIER_GLASSCYAN;
+            case LIGHT_GRAY -> Teams.SOLDIER_GLASSLIGHTGRAY;
+            case GRAY -> Teams.SOLDIER_GLASSGRAY;
+            case PINK -> Teams.SOLDIER_GLASSPINK;
+            case LIME -> Teams.SOLDIER_GLASSLIME;
+            case YELLOW -> Teams.SOLDIER_GLASSYELLOW;
+            case LIGHT_BLUE -> Teams.SOLDIER_GLASSLIGHTBLUE;
+            case MAGENTA -> Teams.SOLDIER_GLASSMAGENTA;
+            case ORANGE -> Teams.SOLDIER_GLASSORANGE;
+            case WHITE -> Teams.SOLDIER_GLASSWHITE;
+        };
     }
 
     @Nullable
-    @Override
-    public ItemStack getCraftingResult(InventoryCrafting inv) {
-        return this.resultItem.copy();
+    private static DyeColor getColor(ItemStack stack) {
+        return ItemStackUtils.isItem(stack, Items.STAINED_GLASS) ? MiscUtils.getColor(stack, Items.STAINED_GLASS) : null;
     }
 
     @Override
-    public boolean canFit(int width, int height) {
-        return width + height >= Math.max(this.dyedCount, 2);
-    }
-
-    @Nullable
-    @Override
-    public ItemStack getRecipeOutput() {
-        return this.resultItem;
-    }
-
-    @Override
-    public NonNullList<ItemStack> getRemainingItems(InventoryCrafting inv) {
-        NonNullList<ItemStack> invStacks = NonNullList.withSize(inv.getSizeInventory(), ItemStack.EMPTY);
-
-        for( int i = 0, max = invStacks.size(); i < max; i++ ) {
-            ItemStack itemstack = inv.getStackInSlot(i);
-            invStacks.set(i, net.minecraftforge.common.ForgeHooks.getContainerItem(itemstack));
+    protected ItemStack getResult(CraftingInput input) {
+        int count = countDolls(input, stack -> getColor(stack) != null);
+        if( count > 0 ) {
+            DyeColor color = input.items().stream().map(DyedGlassSoldierRecipe::getColor).filter(Objects::nonNull).findFirst().orElse(DyeColor.WHITE);
+            return TeamRegistry.INSTANCE.getNewTeamStack(count, getTeam(color));
         }
 
-        return invStacks;
+        return ItemStack.EMPTY;
     }
 
     @Override
-    public boolean isDynamic() {
-        return true;
+    public RecipeSerializer<DyedGlassSoldierRecipe> getSerializer() {
+        return SERIALIZER;
     }
 }

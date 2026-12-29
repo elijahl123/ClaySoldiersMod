@@ -6,94 +6,91 @@
    *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.item;
 
-import de.sanandrew.mods.claysoldiers.api.CsmConstants;
 import de.sanandrew.mods.claysoldiers.api.doll.ItemDoll;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ITeam;
+import de.sanandrew.mods.claysoldiers.config.CsmConfig;
 import de.sanandrew.mods.claysoldiers.entity.soldier.EntityClaySoldier;
 import de.sanandrew.mods.claysoldiers.registry.team.TeamRegistry;
 import de.sanandrew.mods.claysoldiers.registry.team.Teams;
-import de.sanandrew.mods.claysoldiers.util.CsmConfig;
-import de.sanandrew.mods.claysoldiers.util.CsmCreativeTabs;
-import de.sanandrew.mods.sanlib.lib.util.UuidUtils;
-import net.minecraft.block.BlockCauldron;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.init.Blocks;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.item.ItemStack;
-import net.minecraft.stats.StatList;
-import net.minecraft.util.EnumActionResult;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.EnumHand;
-import net.minecraft.util.SoundCategory;
-import net.minecraft.util.SoundEvent;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import de.sanandrew.mods.claysoldiers.util.CsmSounds;
+import de.sanandrew.mods.claysoldiers.util.UuidUtils;
 
-import javax.annotation.Nonnull;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.stats.Stats;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LayeredCauldronBlock;
+import net.minecraft.world.level.block.state.BlockState;
 
 public class ItemSoldier
         extends ItemDoll<EntityClaySoldier, ITeam>
 {
-    public ItemSoldier() {
-        super(CsmConstants.ID, "doll_soldier", CsmCreativeTabs.DOLLS);
-        this.maxStackSize = CsmConfig.BlocksAndItems.Dolls.soldierDollStackSize;
+    public ItemSoldier(Item.Properties properties) {
+        super(properties);
     }
 
     @Override
-    public EnumActionResult onItemUse(EntityPlayer player, World world, BlockPos pos, EnumHand hand, EnumFacing facing, float hitX, float hitY, float hitZ) {
-        ItemStack stack = player.getHeldItem(hand);
-        if( CsmConfig.Recipes.enableCauldronSoldierWash && !world.isRemote && player.canPlayerEdit(pos.offset(facing), facing, stack) && world.getBlockState(pos).getBlock() == Blocks.CAULDRON && hand != null ) {
-            if( !player.isSneaking() && !UuidUtils.areUuidsEqual(TeamRegistry.INSTANCE.getTeam(stack).getId(), Teams.SOLDIER_CLAY) ) {
-                IBlockState state = world.getBlockState(pos);
-                int level = state.getValue(BlockCauldron.LEVEL);
-                if( level > 0 ) {
-                    player.setHeldItem(hand, TeamRegistry.INSTANCE.setTeam(stack.copy(), Teams.SOLDIER_CLAY));
-                    player.inventoryContainer.detectAndSendChanges();
+    public InteractionResult useOn(UseOnContext context) {
+        Level level = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        BlockState state = level.getBlockState(pos);
+        Player player = context.getPlayer();
+        ItemStack stack = context.getItemInHand();
+        Direction facing = context.getClickedFace();
 
-                    player.addStat(StatList.CAULDRON_USED);
-                    Blocks.CAULDRON.setWaterLevel(world, pos, state, level - 1);
-
-                    world.playSound(null, pos, SoundEvents.ENTITY_BOAT_PADDLE_WATER, SoundCategory.NEUTRAL, 1.0F, 1.0F);
-
-                    return EnumActionResult.SUCCESS;
+        if( CsmConfig.Recipes.enableCauldronSoldierWash && player != null && (state.is(Blocks.CAULDRON) || state.is(Blocks.WATER_CAULDRON))
+            && player.mayUseItemAt(pos.relative(facing), facing, stack) )
+        {
+            if( state.is(Blocks.WATER_CAULDRON) && !player.isShiftKeyDown() && !UuidUtils.areUuidsEqual(this.getType(stack).getId(), Teams.SOLDIER_CLAY) ) {
+                if( !level.isClientSide() ) {
+                    player.setItemInHand(context.getHand(), TeamRegistry.INSTANCE.setTeam(stack.copy(), Teams.SOLDIER_CLAY));
+                    player.awardStat(Stats.USE_CAULDRON);
+                    LayeredCauldronBlock.lowerFillLevel(state, level, pos);
+                    level.playSound(null, pos, SoundEvents.BOAT_PADDLE_WATER, SoundSource.NEUTRAL, 1.0F, 1.0F);
                 }
+
+                return InteractionResult.SUCCESS;
             }
 
-            return EnumActionResult.FAIL;
-        } else {
-            return super.onItemUse(player, world, pos, hand, facing, hitX, hitY, hitZ);
+            return InteractionResult.FAIL;
         }
+
+        return super.useOn(context);
     }
 
-    @Nonnull
     @Override
     public ITeam[] getTypes() {
         return TeamRegistry.INSTANCE.getTeams().toArray(new ITeam[0]);
     }
 
-    @Nonnull
     @Override
     public ItemStack getTypeStack(ITeam type) {
         return TeamRegistry.INSTANCE.getNewTeamStack(1, type);
     }
 
-    @Nonnull
     @Override
     public ITeam getType(ItemStack stack) {
         return TeamRegistry.INSTANCE.getTeam(stack);
     }
 
-    @Nonnull
     @Override
-    public EntityClaySoldier createEntity(World world, ITeam type, ItemStack newDollStack) {
-        return new EntityClaySoldier(world, type, newDollStack);
+    public EntityClaySoldier createEntity(Level level, ITeam type, ItemStack newDollStack) {
+        return new EntityClaySoldier(level, type, newDollStack);
     }
 
     @Override
     public SoundEvent getPlacementSound() {
-        return SoundEvents.BLOCK_GRAVEL_BREAK;
+        return CsmSounds.GRAVEL_BREAK;
     }
 
     @Override

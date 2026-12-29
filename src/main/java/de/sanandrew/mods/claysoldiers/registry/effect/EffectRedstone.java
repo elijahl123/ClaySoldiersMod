@@ -9,8 +9,9 @@ package de.sanandrew.mods.claysoldiers.registry.effect;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.effect.ISoldierEffect;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.effect.ISoldierEffectInst;
-import net.minecraft.entity.EntityCreature;
-import net.minecraft.util.EnumParticleTypes;
+
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.world.entity.PathfinderMob;
 
 public class EffectRedstone
         implements ISoldierEffect
@@ -21,9 +22,9 @@ public class EffectRedstone
 
     @Override
     public void onTick(ISoldier<?> soldier, ISoldierEffectInst effectInst) {
-        EntityCreature soldierL = soldier.getEntity();
-        if( soldierL.world.isRemote && soldierL.getRNG().nextInt(10) == 0 ) {
-            soldierL.world.spawnParticle(EnumParticleTypes.REDSTONE, soldierL.posX, soldierL.posY + soldierL.getEyeHeight(), soldierL.posZ, 0.0D, 0.0D, 0.0D);
+        PathfinderMob soldierL = soldier.getEntity();
+        if( soldierL.level().isClientSide() && soldierL.getRandom().nextInt(10) == 0 ) {
+            soldierL.level().addParticle(DustParticleOptions.REDSTONE, soldierL.getX(), soldierL.getY() + soldierL.getEyeHeight(), soldierL.getZ(), 0.0D, 0.0D, 0.0D);
         }
     }
 

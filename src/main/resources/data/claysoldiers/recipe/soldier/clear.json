@@ -1,0 +1,9 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "claysoldiers:config",
+      "option": "soldier_wash"
+    }
+  ],
+  "type": "claysoldiers:clear_soldier"
+}

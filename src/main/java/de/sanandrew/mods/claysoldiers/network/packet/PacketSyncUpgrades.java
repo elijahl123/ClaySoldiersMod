@@ -6,104 +6,94 @@
    *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.network.packet;
 
+import de.sanandrew.mods.claysoldiers.api.CsmConstants;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgradeType;
+import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgrade;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgradeInst;
 import de.sanandrew.mods.claysoldiers.entity.soldier.EntityClaySoldier;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.UpgradeRegistry;
-import de.sanandrew.mods.claysoldiers.registry.upgrade.UpgradeEntry;
-import de.sanandrew.mods.sanlib.lib.network.AbstractMessage;
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import de.sanandrew.mods.sanlib.lib.util.UuidUtils;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraftforge.fml.common.network.ByteBufUtils;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
+import de.sanandrew.mods.claysoldiers.util.UuidUtils;
 
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
 
-public class PacketSyncUpgrades
-        extends AbstractMessage<PacketSyncUpgrades>
+import java.util.Collection;
+import java.util.List;
+
+/** Adds upgrades to or removes them from a soldier on the client. */
+public record PacketSyncUpgrades(int soldierId, boolean add, List<Entry> upgrades)
+        implements CustomPacketPayload
 {
-    private int soldierId;
-    private UpgradeEntry[] upgrades;
-    private boolean add;
-    private final Map<UpgradeEntry, NBTTagCompound> upgradeNBT = new HashMap<>();
+    public static final CustomPacketPayload.Type<PacketSyncUpgrades> TYPE = new CustomPacketPayload.Type<>(CsmConstants.id("sync_upgrades"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, PacketSyncUpgrades> STREAM_CODEC =
+            StreamCodec.composite(ByteBufCodecs.VAR_INT, PacketSyncUpgrades::soldierId,
+                                  ByteBufCodecs.BOOL, PacketSyncUpgrades::add,
+                                  Entry.STREAM_CODEC.apply(ByteBufCodecs.list()), PacketSyncUpgrades::upgrades,
+                                  PacketSyncUpgrades::new);
 
-    public PacketSyncUpgrades() { }
+    public static PacketSyncUpgrades create(EntityClaySoldier soldier, boolean add, Collection<ISoldierUpgradeInst> upgrades) {
+        return new PacketSyncUpgrades(soldier.getId(), add, upgrades.stream().map(inst -> new Entry(inst.getUpgrade(), inst.getUpgradeType(), inst.getSavedStack(),
+                                                                                                   inst.getNbtData().copy())).toList());
+    }
 
-    public PacketSyncUpgrades(EntityClaySoldier soldier, boolean add, UpgradeEntry... upgrades) {
-        this.add = add;
-        this.upgrades = upgrades;
-        this.soldierId = soldier.getEntityId();
-        if( this.add ) {
-            Arrays.stream(this.upgrades).forEach(entry -> {
-                if( entry.upgrade.syncNbtData() ) {
-                    this.upgradeNBT.put(entry, soldier.getUpgradeInstance(entry).getNbtData());
+    public void handle(Level level) {
+        if( level.getEntity(this.soldierId) instanceof EntityClaySoldier soldier ) {
+            for( Entry entry : this.upgrades ) {
+                if( entry.upgrade == null ) {
+                    continue;
                 }
-            });
-        }
-    }
 
-    @Override
-    public void handleClientMessage(PacketSyncUpgrades pkt, EntityPlayer player) {
-        Entity entity = player.world.getEntityByID(pkt.soldierId);
-        if( entity instanceof EntityClaySoldier ) {
-            pkt.applyUpgrades((EntityClaySoldier) entity);
-        }
-    }
-
-    public void applyUpgrades(EntityClaySoldier soldier) {
-        for( UpgradeEntry upg : this.upgrades ) {
-            if( upg != null ) {
-                if (this.add) {
-                    ISoldierUpgradeInst inst = soldier.addUpgrade(upg.upgrade, upg.type, upg.upgrade.getStacks()[0].copy());
-                    if (this.upgradeNBT.containsKey(upg)) {
-                        inst.setNbtData(this.upgradeNBT.get(upg));
+                if( this.add ) {
+                    if( !soldier.hasUpgrade(entry.upgrade, entry.type) ) {
+                        ISoldierUpgradeInst inst = soldier.addUpgrade(entry.upgrade, entry.type, entry.stack);
+                        if( entry.upgrade.syncNbtData() ) {
+                            inst.setNbtData(entry.nbt);
+                        }
                     }
                 } else {
-                    soldier.destroyUpgrade(upg.upgrade, upg.type, true);
+                    soldier.destroyUpgrade(entry.upgrade, entry.type, true);
                 }
             }
         }
     }
 
     @Override
-    public void handleServerMessage(PacketSyncUpgrades pkt, EntityPlayer player) { }
-
-    @Override
-    public void fromBytes(ByteBuf buf) {
-        this.add = buf.readBoolean();
-        this.soldierId = buf.readInt();
-        this.upgrades = new UpgradeEntry[buf.readInt()];
-        for( int i = 0; i < this.upgrades.length; i++ ) {
-            String idStr = ByteBufUtils.readUTF8String(buf);
-            if( UuidUtils.isStringUuid(idStr) ) {
-                this.upgrades[i] = new UpgradeEntry(UpgradeRegistry.INSTANCE.getUpgrade(UUID.fromString(idStr)), EnumUpgradeType.VALUES[buf.readByte()]);
-                if( this.add && this.upgrades[i].upgrade.syncNbtData() ) {
-                    NBTTagCompound newNbt = new NBTTagCompound();
-                    this.upgrades[i].upgrade.readSyncData(buf, newNbt);
-                    this.upgradeNBT.put(this.upgrades[i], newNbt);
-                }
-            }
-        }
+    public CustomPacketPayload.Type<PacketSyncUpgrades> type() {
+        return TYPE;
     }
 
-    @Override
-    public void toBytes(ByteBuf buf) {
-        buf.writeBoolean(this.add);
-        buf.writeInt(this.soldierId);
-        buf.writeInt(this.upgrades.length);
-        for( UpgradeEntry upg :upgrades ) {
-            UUID id = UpgradeRegistry.INSTANCE.getId(upg.upgrade);
-            ByteBufUtils.writeUTF8String(buf, MiscUtils.defIfNull(id, UuidUtils.EMPTY_UUID).toString());
-            buf.writeByte(upg.type.ordinal());
-            if( this.add && this.upgradeNBT.containsKey(upg) ) {
-                upg.upgrade.writeSyncData(buf, this.upgradeNBT.get(upg));
+    /** The upgrade is <tt>null</tt>, if it isn't known by the receiver. */
+    public record Entry(@Nullable ISoldierUpgrade upgrade, EnumUpgradeType type, ItemStack stack, CompoundTag nbt)
+    {
+        private static final StreamCodec<RegistryFriendlyByteBuf, Entry> STREAM_CODEC = StreamCodec.of(Entry::write, Entry::read);
+
+        private static void write(RegistryFriendlyByteBuf buf, Entry entry) {
+            UUIDUtil.STREAM_CODEC.encode(buf, MiscUtils.defIfNull(entry.upgrade == null ? null : UpgradeRegistry.INSTANCE.getId(entry.upgrade), UuidUtils.EMPTY_UUID));
+            buf.writeByte(entry.type.ordinal());
+            ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, entry.stack);
+            if( entry.upgrade != null && entry.upgrade.syncNbtData() ) {
+                entry.upgrade.writeSyncData(buf, entry.nbt);
             }
+        }
+
+        private static Entry read(RegistryFriendlyByteBuf buf) {
+            ISoldierUpgrade upgrade = UpgradeRegistry.INSTANCE.getUpgrade(UUIDUtil.STREAM_CODEC.decode(buf));
+            EnumUpgradeType type = EnumUpgradeType.VALUES[buf.readByte()];
+            ItemStack stack = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
+            CompoundTag nbt = new CompoundTag();
+            if( upgrade != null && upgrade.syncNbtData() ) {
+                upgrade.readSyncData(buf, nbt);
+            }
+
+            return new Entry(upgrade, type, stack, nbt);
         }
     }
 }

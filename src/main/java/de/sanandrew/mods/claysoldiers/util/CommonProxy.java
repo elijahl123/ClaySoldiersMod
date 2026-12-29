@@ -8,42 +8,30 @@ package de.sanandrew.mods.claysoldiers.util;
 
 import de.sanandrew.mods.claysoldiers.network.PacketManager;
 import de.sanandrew.mods.claysoldiers.network.packet.PacketParticle;
-import de.sanandrew.mods.sanlib.lib.Tuple;
-import net.minecraft.client.gui.Gui;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.EnumDyeColor;
-import net.minecraft.world.World;
-import net.minecraftforge.fml.common.event.FMLInitializationEvent;
-import net.minecraftforge.fml.common.event.FMLPostInitializationEvent;
-import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 
+/** Handles everything that is done differently on a client. The client replaces this instance with its own implementation. */
 public class CommonProxy
 {
+    private static final double PARTICLE_RANGE = 64.0D;
 
-    public void preInit(FMLPreInitializationEvent event) { }
-
-    public void init(FMLInitializationEvent event) { }
-
-    public void postInit(FMLPostInitializationEvent event) { }
-
-    public void spawnParticle(EnumParticle particle, int dim, double x, double y, double z, Object... additData) {
-        List<Object> objList = new ArrayList<>(Arrays.asList(dim, x, y, z));
-        objList.addAll(Arrays.asList(additData));
-
-        PacketManager.sendToAllAround(new PacketParticle(particle, new Tuple(objList.toArray())), dim, x, y, z, 64.0D);
+    public final void spawnParticle(EnumParticle particle, Level level, double x, double y, double z) {
+        this.spawnParticle(particle, level, x, y, z, ItemStack.EMPTY);
     }
 
-    public EntityPlayer getClientPlayer() {
-        return null;
+    /** Spawns particles on this client or, when called on the server, on every client near the position. */
+    public final void spawnParticle(EnumParticle particle, Level level, double x, double y, double z, ItemStack stack) {
+        if( level instanceof ServerLevel serverLevel ) {
+            PacketManager.sendToAllAround(new PacketParticle(particle, x, y, z, stack), serverLevel, x, y, z, PARTICLE_RANGE);
+        } else {
+            this.spawnClientParticle(particle, level, x, y, z, stack);
+        }
     }
 
-    public void setRenderLightningAt(double x, double y, double z, EnumDyeColor color) { }
+    protected void spawnClientParticle(EnumParticle particle, Level level, double x, double y, double z, ItemStack stack) { }
 
-    public Gui getClientGui(int id, EntityPlayer player, World world, int x, int y, int z) {
-        return null;
-    }
+    public void openLexicon() { }
 }

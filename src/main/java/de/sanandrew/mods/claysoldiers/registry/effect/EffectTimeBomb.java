@@ -10,6 +10,8 @@ import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.effect.ISoldierEffect;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.effect.ISoldierEffectInst;
 
+import net.minecraft.world.level.Level;
+
 public class EffectTimeBomb
         implements ISoldierEffect
 {
@@ -19,8 +21,8 @@ public class EffectTimeBomb
 
     @Override
     public void onExpired(ISoldier<?> soldier, ISoldierEffectInst effectInst) {
-        if( !soldier.getEntity().world.isRemote ) {
-            soldier.getEntity().world.createExplosion(null, soldier.getEntity().posX, soldier.getEntity().posY, soldier.getEntity().posZ, 1.5F, false);
+        if( !soldier.getEntity().level().isClientSide() ) {
+            soldier.getEntity().level().explode(null, soldier.getEntity().getX(), soldier.getEntity().getY(), soldier.getEntity().getZ(), 1.5F, Level.ExplosionInteraction.NONE);
         }
     }
 

@@ -1,64 +1,48 @@
-/*
- * ****************************************************************************************************************
- * Authors:   SanAndreasP
- * Copyright: SanAndreasP
- * License:   Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
- * http://creativecommons.org/licenses/by-nc-sa/4.0/
- * *****************************************************************************************************************
- */
+/* ******************************************************************************************************************
+   * Authors:   SanAndreasP
+   * Copyright: SanAndreasP
+   * License:   Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+   *                http://creativecommons.org/licenses/by-nc-sa/4.0/
+   *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.network.datasync;
 
-import net.minecraft.entity.Entity;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.network.datasync.DataParameter;
-import net.minecraft.network.datasync.DataSerializers;
-import net.minecraft.network.datasync.EntityDataManager;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
-import java.util.HashMap;
-import java.util.Map;
-
-public final class DataWatcherBooleans<T extends Entity>
+/** Stores up to 32 synchronized booleans within a single integer. */
+public final class DataWatcherBooleans
 {
-    private final T entity;
-    private final DataParameter<Integer> param;
-    private static final Map<Class<? extends Entity>, DataParameter<Integer>> PARAMS = new HashMap<>();
+    private static final String NBT_KEY = "dataWatcherBools";
 
-    public DataWatcherBooleans(T e) {
-        this.entity = e;
-        Class<? extends Entity> entityCls = e.getClass();
-        if( !PARAMS.containsKey(entityCls) ) {
-            PARAMS.put(entityCls, EntityDataManager.createKey(e.getClass(), DataSerializers.VARINT));
-        }
-        this.param = PARAMS.get(entityCls);
-    }
+    private final Entity entity;
+    private final EntityDataAccessor<Integer> param;
 
-    public void registerDwValue() {
-        this.entity.getDataManager().register(this.param, 0);
+    public DataWatcherBooleans(Entity entity, EntityDataAccessor<Integer> param) {
+        this.entity = entity;
+        this.param = param;
     }
 
     public void setBit(int bit, boolean value) {
-        int dwVal = this.entity.getDataManager().get(this.param);
-        if( value ) {
-            dwVal = dwVal | (1 << bit);
-        } else {
-            dwVal = dwVal & ~( 1 << bit );
-        }
-        this.entity.getDataManager().set(this.param, dwVal);
+        int dwVal = this.entity.getEntityData().get(this.param);
+        this.entity.getEntityData().set(this.param, value ? dwVal | (1 << bit) : dwVal & ~(1 << bit));
     }
 
     public boolean getBit(int bit) {
-        return (((this.entity.getDataManager().get(this.param) & (1 << bit)) >> bit) & 1) == 1;
+        return (this.entity.getEntityData().get(this.param) & (1 << bit)) != 0;
     }
 
-    public void writeToNbt(NBTTagCompound nbt) {
-        nbt.setInteger("dataWatcherBools", this.entity.getDataManager().get(this.param));
+    public void writeToNbt(ValueOutput output) {
+        output.putInt(NBT_KEY, this.entity.getEntityData().get(this.param));
     }
 
-    public void readFromNbt(NBTTagCompound nbt) {
-        this.entity.getDataManager().set(this.param, nbt.getInteger("dataWatcherBools"));
+    public void readFromNbt(ValueInput input) {
+        this.entity.getEntityData().set(this.param, input.getIntOr(NBT_KEY, 0));
     }
 
-    public enum Soldier {
+    public enum Soldier
+    {
         CAN_MOVE(0),
         BREATHE_WATER(1),
         HAS_MAINHAND_UPG(2),

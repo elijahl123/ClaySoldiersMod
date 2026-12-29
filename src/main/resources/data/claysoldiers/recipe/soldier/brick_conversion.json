@@ -1,0 +1,9 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "claysoldiers:config",
+      "option": "brick_soldier_reverse"
+    }
+  ],
+  "type": "claysoldiers:brick_soldier_conversion"
+}

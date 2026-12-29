@@ -6,14 +6,14 @@
    *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade;
 
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStack;
 
 public interface ISoldierUpgradeInst
 {
-    NBTTagCompound getNbtData();
+    CompoundTag getNbtData();
 
-    void setNbtData(NBTTagCompound compound);
+    void setNbtData(CompoundTag compound);
 
     ISoldierUpgrade getUpgrade();
 

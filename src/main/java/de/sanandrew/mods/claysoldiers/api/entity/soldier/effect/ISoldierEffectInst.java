@@ -6,13 +6,13 @@
    *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.api.entity.soldier.effect;
 
-import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.CompoundTag;
 
 public interface ISoldierEffectInst
 {
-    NBTTagCompound getNbtData();
+    CompoundTag getNbtData();
 
-    void setNbtData(NBTTagCompound compound);
+    void setNbtData(CompoundTag compound);
 
     ISoldierEffect getEffect();
 

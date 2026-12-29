@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "claysoldiers",
+  "version": "${version}",
+  "name": "Clay Soldiers Mod",
+  "description": "A mod which adds small clay soldiers for your entertainment.",
+  "authors": [
+    "SanAndreasP",
+    "SilverChiren",
+    "CliffracerX"
+  ],
+  "contributors": [
+    "KodaichiZero"
+  ],
+  "contact": {
+    "sources": "https://github.com/elijahl123/ClaySoldiersMod",
+    "issues": "https://github.com/elijahl123/ClaySoldiersMod/issues"
+  },
+  "license": "CC-BY-NC-SA-4.0",
+  "icon": "assets/claysoldiers/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "de.sanandrew.mods.claysoldiers.util.ClaySoldiersMod"
+    ],
+    "client": [
+      "de.sanandrew.mods.claysoldiers.client.ClaySoldiersClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

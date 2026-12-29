@@ -1,7 +1,7 @@
 {
-  "parent": "item/generated",
+  "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "claysoldiers:items/mounts/gecko_body",
-    "layer1": "claysoldiers:items/mounts/gecko_spots"
+    "layer0": "claysoldiers:item/mounts/gecko_body",
+    "layer1": "claysoldiers:item/mounts/gecko_spots"
   }
 }

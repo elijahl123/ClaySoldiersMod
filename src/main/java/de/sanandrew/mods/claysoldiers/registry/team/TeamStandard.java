@@ -8,10 +8,10 @@ package de.sanandrew.mods.claysoldiers.registry.team;
 
 import de.sanandrew.mods.claysoldiers.api.CsmConstants;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ITeam;
+
 import it.unimi.dsi.fastutil.ints.Int2ObjectArrayMap;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.ResourceLocation;
-import org.apache.logging.log4j.Level;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.Arrays;
 import java.util.List;
@@ -24,16 +24,16 @@ public class TeamStandard
 {
     private final UUID id;
     private final String name;
-    private final ResourceLocation itmModel;
+    private final Identifier itmModel;
     private final int itmColor;
-    private final Map<Integer, ResourceLocation> nrmlTextures;
+    private final Map<Integer, Identifier> nrmlTextures;
     private int[] nrmlTextureIds;
-    private final Map<Integer, ResourceLocation> rareTextures;
+    private final Map<Integer, Identifier> rareTextures;
     private int[] rareTextureIds;
-    private final Map<Integer, ResourceLocation> uniqTextures;
+    private final Map<Integer, Identifier> uniqTextures;
     private int[] uniqTextureIds;
 
-    public TeamStandard(UUID id, String name, ResourceLocation itmModel, int itmColor, ResourceLocation[] nrmlTextures, ResourceLocation[] rareTextures, ResourceLocation[] uniqTextures) {
+    public TeamStandard(UUID id, String name, Identifier itmModel, int itmColor, Identifier[] nrmlTextures, Identifier[] rareTextures, Identifier[] uniqTextures) {
         this.id = id;
         this.name = name;
         this.itmModel = itmModel;
@@ -43,13 +43,13 @@ public class TeamStandard
         this.uniqTextures = new Int2ObjectArrayMap<>();
 
         {
-            List<ResourceLocation> lst = Arrays.asList(nrmlTextures);
+            List<Identifier> lst = Arrays.asList(nrmlTextures);
             this.nrmlTextures.putAll(lst.stream().collect(Collectors.toMap(lst::indexOf, val -> val)));
             this.nrmlTextureIds = this.nrmlTextures.keySet().stream().mapToInt(val -> val).toArray();
         }
 
         if( rareTextures != null ) {
-            List<ResourceLocation> lst = Arrays.asList(rareTextures);
+            List<Identifier> lst = Arrays.asList(rareTextures);
             this.rareTextures.putAll(lst.stream().collect(Collectors.toMap(lst::indexOf, val -> val)));
             this.rareTextureIds = this.rareTextures.keySet().stream().mapToInt(val -> val).toArray();
         } else {
@@ -57,7 +57,7 @@ public class TeamStandard
         }
 
         if( uniqTextures != null ) {
-            List<ResourceLocation> lst = Arrays.asList(uniqTextures);
+            List<Identifier> lst = Arrays.asList(uniqTextures);
             this.uniqTextures.putAll(lst.stream().collect(Collectors.toMap(lst::indexOf, val -> val)));
             this.uniqTextureIds = this.uniqTextures.keySet().stream().mapToInt(val -> val).toArray();
         } else {
@@ -86,7 +86,7 @@ public class TeamStandard
     }
 
     @Override
-    public ResourceLocation getItemModel() {
+    public Identifier getItemModel() {
         return this.itmModel;
     }
 
@@ -96,7 +96,7 @@ public class TeamStandard
     }
 
     @Override
-    public ResourceLocation getNormalTexture(int id) {
+    public Identifier getNormalTexture(int id) {
         return this.nrmlTextures.get(id);
     }
 
@@ -106,7 +106,7 @@ public class TeamStandard
     }
 
     @Override
-    public ResourceLocation getRareTexture(int id) {
+    public Identifier getRareTexture(int id) {
         return this.rareTextures.get(id);
     }
 
@@ -116,7 +116,7 @@ public class TeamStandard
     }
 
     @Override
-    public ResourceLocation getUniqueTexture(int id) {
+    public Identifier getUniqueTexture(int id) {
         return this.uniqTextures.get(id);
     }
 
@@ -126,7 +126,7 @@ public class TeamStandard
     }
 
     @Override
-    public boolean addNormalTexture(byte id, ResourceLocation texture) {
+    public boolean addNormalTexture(byte id, Identifier texture) {
         if( !this.nrmlTextures.containsKey((int) id) ) {
             this.nrmlTextures.put((int) id, texture);
             this.nrmlTextureIds = this.nrmlTextures.keySet().stream().mapToInt(val -> val).toArray();
@@ -134,12 +134,12 @@ public class TeamStandard
             return true;
         }
 
-        CsmConstants.LOG.log(Level.DEBUG, String.format("Already registered normal texture with ID %d for team %s!", id, this.name));
+        CsmConstants.LOG.debug("Already registered normal texture with ID {} for team {}!", id, this.name);
         return false;
     }
 
     @Override
-    public boolean addRareTexture(byte id, ResourceLocation texture) {
+    public boolean addRareTexture(byte id, Identifier texture) {
         if( !this.rareTextures.containsKey((int) id) ) {
             this.rareTextures.put((int) id, texture);
             this.rareTextureIds = this.rareTextures.keySet().stream().mapToInt(val -> val).toArray();
@@ -147,12 +147,12 @@ public class TeamStandard
             return true;
         }
 
-        CsmConstants.LOG.log(Level.DEBUG, String.format("Already registered rare texture with ID %d for team %s!", id, this.name));
+        CsmConstants.LOG.debug("Already registered rare texture with ID {} for team {}!", id, this.name);
         return false;
     }
 
     @Override
-    public boolean addUniqueTexture(byte id, ResourceLocation texture) {
+    public boolean addUniqueTexture(byte id, Identifier texture) {
         if( !this.uniqTextures.containsKey((int) id) ) {
             this.uniqTextures.put((int) id, texture);
             this.uniqTextureIds = this.uniqTextures.keySet().stream().mapToInt(val -> val).toArray();
@@ -160,7 +160,7 @@ public class TeamStandard
             return true;
         }
 
-        CsmConstants.LOG.log(Level.DEBUG, String.format("Already registered unique texture with ID %d for team %s!", id, this.name));
+        CsmConstants.LOG.debug("Already registered unique texture with ID {} for team {}!", id, this.name);
         return false;
     }
 

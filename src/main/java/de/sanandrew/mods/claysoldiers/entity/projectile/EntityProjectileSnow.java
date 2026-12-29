@@ -8,26 +8,29 @@ package de.sanandrew.mods.claysoldiers.entity.projectile;
 
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgradeType;
+import de.sanandrew.mods.claysoldiers.entity.EntityRegistry;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.Upgrades;
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.init.MobEffects;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.potion.PotionEffect;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.SoundEvent;
-import net.minecraft.world.World;
+import de.sanandrew.mods.claysoldiers.util.CsmSounds;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
+
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
 
 public class EntityProjectileSnow
         extends EntityClayProjectile
 {
-    public EntityProjectileSnow(World world) {
-        super(world);
+    public EntityProjectileSnow(EntityType<? extends EntityProjectileSnow> entityType, Level level) {
+        super(entityType, level);
     }
 
-    public EntityProjectileSnow(World world, Entity shooter, Entity target) {
-        super(world, shooter, target);
+    public EntityProjectileSnow(Level level, Entity shooter, Entity target) {
+        super(EntityRegistry.PROJECTILE_SNOW, level, shooter, target);
     }
 
     @Override
@@ -52,7 +55,7 @@ public class EntityProjectileSnow
 
     @Override
     public SoundEvent getRicochetSound() {
-        return SoundEvents.BLOCK_SNOW_BREAK;
+        return CsmSounds.SNOW_BREAK;
     }
 
     @Override
@@ -62,9 +65,9 @@ public class EntityProjectileSnow
 
     @Override
     public void onPostHit(Entity e, DamageSource dmgSource) {
-        if( e instanceof EntityLivingBase ) {
-            if( !(e instanceof ISoldier) || MiscUtils.RNG.randomBool() || !((ISoldier) e).hasUpgrade(Upgrades.EM_IRONBLOCK, EnumUpgradeType.ENHANCEMENT) ) {
-                ((EntityLivingBase) e).addPotionEffect(new PotionEffect(MobEffects.SLOWNESS, 100, 1));
+        if( e instanceof LivingEntity living ) {
+            if( !(e instanceof ISoldier<?> soldier) || MiscUtils.RNG.randomBool() || !soldier.hasUpgrade(Upgrades.EM_IRONBLOCK, EnumUpgradeType.ENHANCEMENT) ) {
+                living.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 100, 1));
             }
         }
     }

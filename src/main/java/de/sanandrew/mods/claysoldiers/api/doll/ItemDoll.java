@@ -7,128 +7,106 @@
 package de.sanandrew.mods.claysoldiers.api.doll;
 
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
-import net.minecraft.block.BlockFence;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.creativetab.CreativeTabs;
-import net.minecraft.entity.EntityLiving;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.EnumActionResult;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.EnumHand;
-import net.minecraft.util.NonNullList;
-import net.minecraft.util.SoundCategory;
-import net.minecraft.util.SoundEvent;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.world.World;
 
-import javax.annotation.Nonnull;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.FenceBlock;
+import net.minecraft.world.level.block.state.BlockState;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
-import java.util.stream.Collectors;
 
-/**
- * This class provides the foundation for Items that should spawn entities of type {@link E} with a specific type {@link T}
- * @param <E> the type of Entity this Item should spawn
- * @param <T> the type of Type that defines the Entity
- */
-public abstract class ItemDoll<E extends EntityLiving, T extends IDollType>
+public abstract class ItemDoll<E extends Mob, T extends IDollType>
         extends Item
 {
     public static final Random RNG = new Random();
 
-    public ItemDoll(String modId, String name, CreativeTabs tab) {
-        super();
-        this.setCreativeTab(tab);
-        this.setUnlocalizedName(modId + ':' + name);
-        this.setMaxDamage(0);
-        this.maxStackSize = 16;
-        this.setRegistryName(modId, name);
+    public ItemDoll(Item.Properties properties) {
+        super(properties);
+    }
+
+    /** Adds all visible types of this doll to the creative tab. */
+    public void addCreativeItems(CreativeModeTab.Output output) {
+        Arrays.stream(this.getTypes()).filter(IDollType::isVisible).map(this::getTypeStack).forEach(output::accept);
     }
 
     @Override
-    @SuppressWarnings("unchecked")
-    public void getSubItems(CreativeTabs tab, NonNullList<ItemStack> list) {
-        if( this.isInCreativeTab(tab) ) {
-            list.addAll(Arrays.stream(getTypes()).filter(IDollType::isVisible).map(this::getTypeStack).collect(Collectors.toList()));
-        }
+    public Component getName(ItemStack stack) {
+        return Component.translatable(this.getDescriptionId() + '.' + this.getType(stack).getName().toLowerCase(Locale.ROOT));
     }
 
     @Override
-    public String getUnlocalizedName(ItemStack stack) {
-        return super.getUnlocalizedName(stack) + '.' + getType(stack).getName().toLowerCase(Locale.ROOT);
-    }
+    public InteractionResult useOn(UseOnContext context) {
+        Level level = context.getLevel();
+        Player player = context.getPlayer();
+        ItemStack stack = context.getItemInHand();
+        Direction facing = context.getClickedFace();
+        BlockPos pos = context.getClickedPos();
 
-    @Override
-    public EnumActionResult onItemUse(EntityPlayer player, World world, BlockPos pos, EnumHand hand, EnumFacing facing, float hitX, float hitY, float hitZ) {
-        ItemStack stack = player.getHeldItem(hand);
-        if( !player.canPlayerEdit(pos.offset(facing), facing, stack) ) {
-            return EnumActionResult.FAIL;
-        } else if( world.isRemote ) {
-            return EnumActionResult.SUCCESS;
+        if( player != null && !player.mayUseItemAt(pos.relative(facing), facing, stack) ) {
+            return InteractionResult.FAIL;
+        } else if( level.isClientSide() ) {
+            return InteractionResult.SUCCESS;
         } else {
-            IBlockState iblockstate = world.getBlockState(pos);
+            BlockState state = level.getBlockState(pos);
+            double yShift = facing == Direction.UP && state.getBlock() instanceof FenceBlock ? 0.5D : 0.0D;
 
-            pos = pos.offset(facing);
-            double yShift = 0.0D;
+            pos = pos.relative(facing);
 
-            if( facing == EnumFacing.UP && iblockstate.getBlock() instanceof BlockFence ) {
-                yShift = 0.5D;
-            }
-
-            List<E> spawns = this.spawnEntities(world, getType(stack), player.isSneaking() ? 1 : stack.getCount(),
+            List<E> spawns = this.spawnEntities(level, this.getType(stack), player != null && player.isShiftKeyDown() ? 1 : stack.getCount(),
                                                 pos.getX() + 0.5D, pos.getY() + yShift, pos.getZ() + 0.4D + RNG.nextFloat() * 0.2D, stack);
+            stack.consume(spawns.size(), player);
 
-            for( E trevor : spawns ) {
-                if( trevor != null ) {
-                    stack.shrink(1);
-                }
-            }
-
-            if( hand != null && player.capabilities.isCreativeMode ) {
-                if( stack.getCount() < 1 ) {
-                    player.setHeldItem(hand, ItemStack.EMPTY);
-                } else {
-                    player.setHeldItem(hand, stack.copy());
-                }
-
-                player.inventoryContainer.detectAndSendChanges();
-            }
-
-            return EnumActionResult.SUCCESS;
+            return InteractionResult.SUCCESS_SERVER;
         }
     }
 
-    public List<E> spawnEntities(World world, T type, final int count, double x, double y, double z, @Nonnull ItemStack dollStack) {
-        if( type.isValid() ) {
+    /**
+     * Spawns the entities represented by this doll
+     * @return a list of all the entities that were successfully spawned
+     */
+    public List<E> spawnEntities(Level level, T type, final int count, double x, double y, double z, ItemStack dollStack) {
+        if( type.isValid() && level instanceof ServerLevel serverLevel ) {
             List<E> livings = new ArrayList<>();
 
             for( int i = 0; i < count; i++ ) {
                 double xs = x - 0.1D + RNG.nextFloat() * 0.02D;
                 double zs = z - 0.1D + RNG.nextFloat() * 0.02D;
+                ItemStack newDollStack = dollStack.copyWithCount(1);
 
-                ItemStack newDollStack = dollStack = dollStack.copy();
-                newDollStack.setCount(1);
-
-                E aleks = this.createEntity(world, type, newDollStack);
-                aleks.setLocationAndAngles(xs, y, zs, MathHelper.wrapDegrees(world.rand.nextFloat() * 360.0F), 0.0F);
-                aleks.rotationYawHead = aleks.rotationYaw;
-                aleks.renderYawOffset = aleks.rotationYaw;
-                aleks.onInitialSpawn(world.getDifficultyForLocation(new BlockPos(aleks)), null);
-                if( dollStack.hasDisplayName() ) {
-                    aleks.setCustomNameTag(dollStack.getDisplayName());
+                E aleks = this.createEntity(level, type, newDollStack);
+                aleks.snapTo(xs, y, zs, Mth.wrapDegrees(level.getRandom().nextFloat() * 360.0F), 0.0F);
+                aleks.yHeadRot = aleks.getYRot();
+                aleks.yBodyRot = aleks.getYRot();
+                aleks.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(aleks.blockPosition()), EntitySpawnReason.SPAWN_ITEM_USE, null);
+                Component customName = dollStack.getCustomName();
+                if( customName != null ) {
+                    aleks.setCustomName(customName);
                 }
-                world.spawnEntity(aleks);
-                float pitch = (RNG.nextFloat() - RNG.nextFloat()) * 0.2F + 1.0F;
-                world.playSound(null, xs, y, zs, this.getPlacementSound(), SoundCategory.NEUTRAL, 1.0F, pitch);
 
-                livings.add(aleks);
+                if( level.addFreshEntity(aleks) ) {
+                    float pitch = (RNG.nextFloat() - RNG.nextFloat()) * 0.2F + 1.0F;
+                    level.playSound(null, xs, y, zs, this.getPlacementSound(), SoundSource.NEUTRAL, 1.0F, pitch);
+                    livings.add(aleks);
+                }
             }
 
             return livings;
@@ -137,42 +115,14 @@ public abstract class ItemDoll<E extends EntityLiving, T extends IDollType>
         }
     }
 
-    /**
-     * Returns an array of types defined in the {@link IDollType} class provided.<br>
-     * It is preferred to return a static array of {@link T} set from {@code Enum.values()}, for example return {@code EnumTypes.VALUES;},
-     * in which {@code public static final EnumTypes[] VALUES = values();} is defined within {@code EnumTypes}.
-     * @return an array of types
-     */
-    @Nonnull
     public abstract T[] getTypes();
 
-    /**
-     * Returns a new ItemStack of this item containing the provided type with a size of 1, saved either with NBT tags, damage value or whatever works for you.
-     * @param type the type {@link T} to be saved into the new ItemStack
-     * @return a new ItemStack of size 1
-     */
-    @Nonnull
     public abstract ItemStack getTypeStack(T type);
 
-    /**
-     * Returns the type saved inside the ItemStack provided. If no type is saved in the ItemStack or it is invalid, a default or "invalid" type should be returned.
-     * @param stack the ItemStack containing the type
-     * @return a type saved in the ItemStack or a default type
-     */
-    @Nonnull
     public abstract T getType(ItemStack stack);
 
-    /**
-     * Returns a new instance of the Entity {@link E} this Item should spawn.
-     * @param world the world the Entity should spawn in
-     * @param type the type {@link T} provided by this Item
-     * @param newDollStack the ItemStack used to spawn the Entity with
-     * @return a new Entity instance
-     */
-    @Nonnull
-    public abstract E createEntity(World world, T type, ItemStack newDollStack);
+    public abstract E createEntity(Level level, T type, ItemStack newDollStack);
 
-    @Nonnull
     public abstract SoundEvent getPlacementSound();
 
     public boolean canBeResurrected(ItemStack stack, ISoldier<?> soldier) {

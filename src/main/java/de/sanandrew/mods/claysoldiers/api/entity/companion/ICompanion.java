@@ -8,9 +8,10 @@ package de.sanandrew.mods.claysoldiers.api.entity.companion;
 
 import de.sanandrew.mods.claysoldiers.api.entity.IDisruptable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ITeam;
-import net.minecraft.entity.EntityLivingBase;
 
-public interface ICompanion<T extends EntityLivingBase>
+import net.minecraft.world.entity.LivingEntity;
+
+public interface ICompanion<T extends LivingEntity>
         extends IDisruptable
 {
     ICompanion setSpawnedFromNexus();

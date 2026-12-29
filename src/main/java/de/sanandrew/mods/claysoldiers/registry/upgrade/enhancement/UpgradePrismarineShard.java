@@ -8,31 +8,29 @@ package de.sanandrew.mods.claysoldiers.registry.upgrade.enhancement;
 
 import de.sanandrew.mods.claysoldiers.api.CsmConstants;
 import de.sanandrew.mods.claysoldiers.api.attribute.AttributeHelper;
-import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgFunctions;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgradeType;
+import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgrade;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgradeInst;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.UpgradeFunctions;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.UpgradeRegistry;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.Upgrades;
-import de.sanandrew.mods.sanlib.lib.util.EntityUtils;
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import de.sanandrew.mods.sanlib.lib.util.UuidUtils;
-import net.minecraft.entity.ai.attributes.AttributeModifier;
-import net.minecraft.init.Items;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.item.ItemStack;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
+import de.sanandrew.mods.claysoldiers.util.UuidUtils;
 
-import javax.annotation.Nonnull;
-import java.util.UUID;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 @UpgradeFunctions({EnumUpgFunctions.ON_OTHR_DESTROYED, EnumUpgFunctions.ON_UPGRADE_ADDED})
 public class UpgradePrismarineShard
         implements ISoldierUpgrade
 {
-    private static final ItemStack[] UPG_ITEMS = { new ItemStack(Items.PRISMARINE_SHARD, 1) };
+    private static final Item[] UPG_ITEMS = { Items.PRISMARINE_SHARD };
 
     @Override
     public String getModId() {
@@ -45,14 +43,12 @@ public class UpgradePrismarineShard
     }
 
     @Override
-    @Nonnull
     public EnumUpgradeType getType(IHandedUpgradeable checker) {
         return EnumUpgradeType.ENHANCEMENT;
     }
 
     @Override
-    @Nonnull
-    public ItemStack[] getStacks() {
+    public Item[] getItems() {
         return UPG_ITEMS;
     }
 
@@ -73,20 +69,20 @@ public class UpgradePrismarineShard
 
     @Override
     public void onAdded(ISoldier<?> soldier, ItemStack stack, ISoldierUpgradeInst upgradeInst) {
-        if( !soldier.getEntity().world.isRemote ) {
+        if( !soldier.getEntity().level().isClientSide() ) {
             if( soldier.hasUpgrade(Upgrades.MOH_SHEARBLADE, EnumUpgradeType.MAIN_HAND) ) {
                 AttributeHelper.tryApplyAttackDmgModifier(soldier.getEntity(), SHEAR_DMG_M);
             }
             if( soldier.hasUpgrade(Upgrades.MOH_SHEARBLADE, EnumUpgradeType.OFF_HAND) ) {
                 AttributeHelper.tryApplyAttackDmgModifier(soldier.getEntity(), SHEAR_DMG_O);
             }
-            soldier.getEntity().playSound(SoundEvents.BLOCK_WOOD_BUTTON_CLICK_ON, 0.2F, ((MiscUtils.RNG.randomFloat() - MiscUtils.RNG.randomFloat()) * 0.7F + 1.0F) * 2.0F);
+            soldier.getEntity().playSound(SoundEvents.WOODEN_BUTTON_CLICK_ON, 0.2F, MiscUtils.randomPitch());
         }
     }
 
     @Override
     public void onUpgradeAdded(ISoldier soldier, ISoldierUpgradeInst upgradeInst, ISoldierUpgradeInst addedUpgInst) {
-        if( !soldier.getEntity().world.isRemote ) {
+        if( !soldier.getEntity().level().isClientSide() ) {
             if( UuidUtils.areUuidsEqual(UpgradeRegistry.INSTANCE.getId(addedUpgInst.getUpgrade()), Upgrades.MOH_SHEARBLADE) ) {
                 if( addedUpgInst.getUpgradeType() == EnumUpgradeType.MAIN_HAND ) {
                     AttributeHelper.tryApplyAttackDmgModifier(soldier.getEntity(), SHEAR_DMG_M);
@@ -100,7 +96,7 @@ public class UpgradePrismarineShard
 
     @Override
     public void onUpgradeDestroyed(ISoldier soldier, ISoldierUpgradeInst upgradeInst, ISoldierUpgradeInst destroyedUpgInst) {
-        if( !soldier.getEntity().world.isRemote ) {
+        if( !soldier.getEntity().level().isClientSide() ) {
             if( UuidUtils.areUuidsEqual(UpgradeRegistry.INSTANCE.getId(destroyedUpgInst.getUpgrade()), Upgrades.MOH_SHEARBLADE) ) {
                 if( destroyedUpgInst.getUpgradeType() == EnumUpgradeType.MAIN_HAND ) {
                     AttributeHelper.tryRemoveAttackDmgModifier(soldier.getEntity(), SHEAR_DMG_M);
@@ -115,6 +111,6 @@ public class UpgradePrismarineShard
         }
     }
 
-    public static final AttributeModifier SHEAR_DMG_M = new AttributeModifier(UUID.fromString("942F2774-A191-41A2-B76B-0AB8198ADD1E"), CsmConstants.ID + ".shear_prism_upg_m", 1.0D, EntityUtils.ATTR_ADD_VAL_TO_BASE);
-    public static final AttributeModifier SHEAR_DMG_O = new AttributeModifier(UUID.fromString("614D0E68-C7F8-467D-AD5F-5BB7AFB039CD"), CsmConstants.ID + ".shear_prism_upg_o", 1.0D, EntityUtils.ATTR_ADD_VAL_TO_BASE);
+    public static final AttributeModifier SHEAR_DMG_M = new AttributeModifier(CsmConstants.id("shear_prism_upg_m"), 1.0D, AttributeModifier.Operation.ADD_VALUE);
+    public static final AttributeModifier SHEAR_DMG_O = new AttributeModifier(CsmConstants.id("shear_prism_upg_o"), 1.0D, AttributeModifier.Operation.ADD_VALUE);
 }

@@ -8,21 +8,20 @@ package de.sanandrew.mods.claysoldiers.registry.mount;
 
 import de.sanandrew.mods.claysoldiers.api.CsmConstants;
 import de.sanandrew.mods.claysoldiers.api.doll.IDollType;
+import de.sanandrew.mods.claysoldiers.config.ConfigCategory;
+import de.sanandrew.mods.claysoldiers.config.ConfigValue;
 import de.sanandrew.mods.claysoldiers.item.ItemRegistry;
-import de.sanandrew.mods.claysoldiers.util.CsmConfig;
-import de.sanandrew.mods.sanlib.lib.util.config.Category;
-import de.sanandrew.mods.sanlib.lib.util.config.EnumExclude;
-import de.sanandrew.mods.sanlib.lib.util.config.Range;
-import de.sanandrew.mods.sanlib.lib.util.config.Value;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.ResourceLocation;
-import net.minecraftforge.common.config.Configuration;
+
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.Arrays;
+import java.util.Locale;
 
-@Category(value = EnumWoolBunnyType.CFG_CAT, comment = "Bunny entity configuration")
+@ConfigCategory(name = "bunnies", comment = "Bunny entity configuration")
 public enum EnumWoolBunnyType
-        implements IDollType
+        implements IDollType, StringRepresentable
 {
     BLACK(true, 0x191919, "black"),
     RED(true, 0xCC4646, "red"),
@@ -41,21 +40,19 @@ public enum EnumWoolBunnyType
     ORANGE(true, 0xD87F33, "orange"),
     WHITE(true, 0xFFFFFF, "white"),
 
-    @EnumExclude
     UNKNOWN(false, 0x0);
 
-    public static final String CFG_CAT = CsmConfig.Entities.CAT_NAME + Configuration.CATEGORY_SPLITTER + "bunnies";
     public static final EnumWoolBunnyType[] VALUES = values();
 
-    @Value(comment = "Maximum health of this type of bunny", range = @Range(minD = 0.0D, maxD = 1024.0D))
+    @ConfigValue(comment = "Maximum health of this type of bunny", min = 0, max = 1024)
     public float maxHealth;
-    @Value(comment = "Movement speed of this type of bunny", range = @Range(minD = 0.0D, maxD = 256.0D))
+    @ConfigValue(comment = "Movement speed of this type of bunny", min = 0, max = 256)
     public float movementSpeed;
-    @Value(comment = "Jumping movement speed of this type of bunny", range = @Range(minD = 0.0D, maxD = 256.0D))
+    @ConfigValue(comment = "Jumping movement speed of this type of bunny", min = 0, max = 256)
     public float jumpMovementSpeed;
     public final boolean visible;
     public final int itemColor;
-    public final ResourceLocation[] textures;
+    public final Identifier[] textures;
 
     EnumWoolBunnyType(boolean visible, int itemColor, String... textures) {
         if (textures == null) {
@@ -67,8 +64,8 @@ public enum EnumWoolBunnyType
         this.jumpMovementSpeed = 0.42F;
         this.visible = visible;
         this.itemColor = itemColor;
-        this.textures = Arrays.stream(textures).map(s -> new ResourceLocation(CsmConstants.ID, String.format("textures/entities/mount/bunnies/%s.png", s)))
-                              .toArray(ResourceLocation[]::new);
+        this.textures = Arrays.stream(textures).map(s -> CsmConstants.id(String.format("textures/entities/mount/bunnies/%s.png", s)))
+                              .toArray(Identifier[]::new);
     }
 
     @Override
@@ -79,6 +76,11 @@ public enum EnumWoolBunnyType
     @Override
     public boolean isValid() {
         return this != UNKNOWN;
+    }
+
+    @Override
+    public String getSerializedName() {
+        return this.name().toLowerCase(Locale.ROOT);
     }
 
     @Override

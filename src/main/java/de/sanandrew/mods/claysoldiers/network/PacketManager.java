@@ -10,46 +10,40 @@ import de.sanandrew.mods.claysoldiers.network.packet.PacketParticle;
 import de.sanandrew.mods.claysoldiers.network.packet.PacketSwitchDisruptorState;
 import de.sanandrew.mods.claysoldiers.network.packet.PacketSyncEffects;
 import de.sanandrew.mods.claysoldiers.network.packet.PacketSyncUpgrades;
-import de.sanandrew.mods.claysoldiers.util.ClaySoldiersMod;
-import de.sanandrew.mods.sanlib.lib.network.AbstractMessage;
-import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.util.math.BlockPos;
-import net.minecraftforge.fml.common.network.NetworkRegistry;
-import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
-import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
-import net.minecraftforge.fml.common.network.simpleimpl.SimpleNetworkWrapper;
-import net.minecraftforge.fml.relauncher.Side;
+
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 public final class PacketManager
 {
+    private PacketManager() { }
+
     public static void initialize() {
-        registerMessage(ClaySoldiersMod.network, PacketParticle.class, 0, Side.CLIENT);
-        registerMessage(ClaySoldiersMod.network, PacketSyncUpgrades.class, 1, Side.CLIENT);
-        registerMessage(ClaySoldiersMod.network, PacketSyncEffects.class, 2, Side.CLIENT);
-        registerMessage(ClaySoldiersMod.network, PacketSwitchDisruptorState.class, 3, Side.SERVER);
+        PayloadTypeRegistry.clientboundPlay().register(PacketParticle.TYPE, PacketParticle.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(PacketSyncUpgrades.TYPE, PacketSyncUpgrades.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(PacketSyncEffects.TYPE, PacketSyncEffects.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(PacketSwitchDisruptorState.TYPE, PacketSwitchDisruptorState.STREAM_CODEC);
+
+        ServerPlayNetworking.registerGlobalReceiver(PacketSwitchDisruptorState.TYPE, (payload, context) -> payload.handle(context.player()));
     }
 
-    public static void sendToAllAround(IMessage message, int dim, double x, double y, double z, double range) {
-        ClaySoldiersMod.network.sendToAllAround(message, new NetworkRegistry.TargetPoint(dim, x, y, z, range));
+    public static void sendToAllAround(CustomPacketPayload message, ServerLevel level, double x, double y, double z, double range) {
+        PlayerLookup.around(level, new Vec3(x, y, z), range).forEach(player -> sendToPlayer(message, player));
     }
 
-    public static void sendToAllAround(IMessage message, int dim, BlockPos pos, double range) {
-        sendToAllAround(message, dim, pos.getX(), pos.getY(), pos.getZ(), range);
+    public static void sendToAllTracking(CustomPacketPayload message, Entity entity) {
+        PlayerLookup.tracking(entity).forEach(player -> sendToPlayer(message, player));
     }
 
-    public static void sendToAll(IMessage message) {
-        ClaySoldiersMod.network.sendToAll(message);
-    }
-
-    public static void sendToServer(IMessage message) {
-        ClaySoldiersMod.network.sendToServer(message);
-    }
-
-    public static void sendToPlayer(IMessage message, EntityPlayerMP player) {
-        ClaySoldiersMod.network.sendTo(message, player);
-    }
-
-    public static <T extends AbstractMessage<T> & IMessageHandler<T, IMessage>> void registerMessage (SimpleNetworkWrapper network, Class<T> clazz, int id, Side side) {
-        network.registerMessage(clazz, clazz, id, side);
+    public static void sendToPlayer(CustomPacketPayload message, ServerPlayer player) {
+        if( ServerPlayNetworking.canSend(player, message.type()) ) {
+            ServerPlayNetworking.send(player, message);
+        }
     }
 }
