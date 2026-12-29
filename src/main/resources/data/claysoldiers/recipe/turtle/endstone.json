@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "claysoldiers:doll_turtle",
+  "key": {
+    "B": "#c:end_stones",
+    "S": "minecraft:soul_sand"
+  },
+  "pattern": [
+    " BB",
+    "SSB"
+  ],
+  "result": {
+    "id": "claysoldiers:doll_turtle",
+    "count": 2,
+    "components": {
+      "claysoldiers:turtle_type": "endstone"
+    }
+  }
+}

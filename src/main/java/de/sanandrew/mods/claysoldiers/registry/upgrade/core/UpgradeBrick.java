@@ -8,29 +8,28 @@ package de.sanandrew.mods.claysoldiers.registry.upgrade.core;
 
 import de.sanandrew.mods.claysoldiers.api.CsmConstants;
 import de.sanandrew.mods.claysoldiers.api.attribute.AttributeHelper;
-import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgFunctions;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgradeType;
+import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgrade;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgradeInst;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.UpgradeFunctions;
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import net.minecraft.entity.ai.attributes.AttributeModifier;
-import net.minecraft.init.Items;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.NonNullList;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
 
-import javax.annotation.Nonnull;
-import java.util.UUID;
+import net.minecraft.core.NonNullList;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 @UpgradeFunctions({EnumUpgFunctions.ON_DEATH, EnumUpgFunctions.ON_ATTACK_SUCCESS })
 public class UpgradeBrick
         implements ISoldierUpgrade
 {
-    private static final ItemStack[] UPG_ITEMS = { new ItemStack(Items.BRICK, 1) };
+    private static final Item[] UPG_ITEMS = { Items.BRICK };
 
     @Override
     public String getModId() {
@@ -42,13 +41,11 @@ public class UpgradeBrick
         return "brick";
     }
 
-    @Nonnull
     @Override
-    public ItemStack[] getStacks() {
+    public Item[] getItems() {
         return UPG_ITEMS;
     }
 
-    @Nonnull
     @Override
     public EnumUpgradeType getType(IHandedUpgradeable checker) {
         return EnumUpgradeType.CORE;
@@ -61,10 +58,10 @@ public class UpgradeBrick
 
     @Override
     public void onAdded(ISoldier<?> soldier, ItemStack stack, ISoldierUpgradeInst upgradeInst) {
-        if( !soldier.getEntity().world.isRemote ) {
+        if( !soldier.getEntity().level().isClientSide() ) {
             AttributeHelper.tryApplyMoveSpeedModifier(soldier.getEntity(), STANDSTILL);
             AttributeHelper.tryApplyKnockbackResModifier(soldier.getEntity(), FULL_KB_RESIST);
-            soldier.getEntity().playSound(SoundEvents.ENTITY_ITEM_PICKUP, 0.2F, ((MiscUtils.RNG.randomFloat() - MiscUtils.RNG.randomFloat()) * 0.7F + 1.0F) * 2.0F);
+            soldier.getEntity().playSound(SoundEvents.ITEM_PICKUP, 0.2F, MiscUtils.randomPitch());
             stack.shrink(1);
         }
     }
@@ -74,6 +71,6 @@ public class UpgradeBrick
         drops.add(upgradeInst.getSavedStack());
     }
 
-    private static final AttributeModifier STANDSTILL = new AttributeModifier(UUID.fromString("314386d8-2341-4842-b3a6-e50063befbfc"), CsmConstants.ID + ".brick.mv", -1.0D, 2);
-    private static final AttributeModifier FULL_KB_RESIST = new AttributeModifier(UUID.fromString("62B8C0ED-1595-4A0E-8BF6-065F56101945"), CsmConstants.ID + ".brick.kb", 1.0D, 0);
+    private static final AttributeModifier STANDSTILL = new AttributeModifier(CsmConstants.id("brick.mv"), -1.0D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+    private static final AttributeModifier FULL_KB_RESIST = new AttributeModifier(CsmConstants.id("brick.kb"), 1.0D, AttributeModifier.Operation.ADD_VALUE);
 }

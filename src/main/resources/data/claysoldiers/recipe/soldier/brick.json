@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": "claysoldiers:doll_soldier",
+  "result": {
+    "id": "claysoldiers:doll_brick_soldier"
+  },
+  "experience": 0.0,
+  "cookingtime": 200
+}

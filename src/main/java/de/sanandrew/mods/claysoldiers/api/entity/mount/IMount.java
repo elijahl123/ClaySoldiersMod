@@ -7,9 +7,10 @@
 package de.sanandrew.mods.claysoldiers.api.entity.mount;
 
 import de.sanandrew.mods.claysoldiers.api.entity.IDisruptable;
-import net.minecraft.entity.EntityLivingBase;
 
-public interface IMount<T extends EntityLivingBase>
+import net.minecraft.world.entity.LivingEntity;
+
+public interface IMount<T extends LivingEntity>
         extends IDisruptable
 {
     IMount setSpawnedFromNexus();

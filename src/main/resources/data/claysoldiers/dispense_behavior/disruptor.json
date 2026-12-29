@@ -1,0 +1,8 @@
+[
+  {
+    "type": "claysoldiers:use_disruptor"
+  },
+  {
+    "type": "minecraft:drop_item"
+  }
+]

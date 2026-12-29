@@ -6,10 +6,17 @@
    *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.entity.mount;
 
+import de.sanandrew.mods.claysoldiers.entity.EntityRegistry;
+import de.sanandrew.mods.claysoldiers.item.ItemRegistry;
 import de.sanandrew.mods.claysoldiers.registry.mount.EnumClayHorseType;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 public class EntityPegasus
         extends EntityClayHorse
@@ -17,53 +24,61 @@ public class EntityPegasus
     public float wingSwing = 0.0F;
     public float prevWingSwing = 0.0F;
 
-    public EntityPegasus(World world) {
-        super(world);
+    public EntityPegasus(EntityType<? extends EntityPegasus> entityType, Level level) {
+        super(entityType, level);
     }
 
-    public EntityPegasus(World world, EnumClayHorseType type, ItemStack doll) {
-        super(world, type, doll);
-    }
-
-    @Override
-    public void fall(float distance, float damageMultiplier) {
+    public EntityPegasus(Level level, EnumClayHorseType type, ItemStack doll) {
+        super(EntityRegistry.MOUNT_PEGASUS, level, type, doll);
     }
 
     @Override
-    public void onLivingUpdate() {
-        super.onLivingUpdate();
+    public boolean causeFallDamage(double fallDistance, float damageModifier, DamageSource damageSource) {
+        return false;
+    }
 
-        this.fallDistance = 0.0F;
+    @Override
+    protected float getFlyingSpeed() {
+        return this.getSpeed() * 0.216F;
+    }
 
-        this.jumpMovementFactor = this.getAIMoveSpeed() * 0.216F;
+    @Override
+    public void aiStep() {
+        super.aiStep();
 
-        if( this.world.isRemote ) {
+        this.resetFallDistance();
+
+        if( this.level().isClientSide() ) {
             this.calcWingSwing();
         }
 
-        if( !this.onGround && this.motionY < 0.0D ) {
-            this.motionY *= 0.6D;
+        Vec3 motion = this.getDeltaMovement();
+        if( !this.onGround() && motion.y < 0.0D ) {
+            this.setDeltaMovement(motion.x, motion.y * 0.6D, motion.z);
         }
 
-        if( this.rand.nextInt(100) >= 5 && this.ticksExisted % 10 == 0 && this.isBeingRidden() && (this.moveForward > 0.001D || this.moveForward < -0.001D) ) {
-            if( !this.world.isAirBlock(new BlockPos(this.posX, this.posY - 1, this.posZ)) ) {
-                this.motionY = 0.3D;
+        if( this.random.nextInt(100) >= 5 && this.tickCount % 10 == 0 && this.isVehicle() && Math.abs(this.zza) > 0.001F ) {
+            if( !this.level().isEmptyBlock(BlockPos.containing(this.getX(), this.getY() - 1.0D, this.getZ())) ) {
+                this.setDeltaMovement(this.getDeltaMovement().with(Direction.Axis.Y, 0.3D));
             }
         }
     }
 
     private void calcWingSwing() {
         this.prevWingSwing = this.wingSwing;
-
-        if( this.onGround ) {
-            this.wingSwing += Math.PI / 16.0F;
+        if( this.onGround() ) {
+            this.wingSwing += (float) (Math.PI / 16.0D);
         } else {
-            this.wingSwing += Math.PI / 4.0F;
+            this.wingSwing += (float) (Math.PI / 4.0D);
         }
-
         if( this.wingSwing > Math.PI * 2.0F ) {
             this.wingSwing = 0;
             this.prevWingSwing = 0;
         }
+    }
+
+    @Override
+    public ItemStack getTypeStack() {
+        return ItemRegistry.DOLL_PEGASUS.getTypeStack(this.getMountType());
     }
 }

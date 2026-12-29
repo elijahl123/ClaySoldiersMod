@@ -9,58 +9,36 @@ package de.sanandrew.mods.claysoldiers.eventhandler;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgradeType;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgradeInst;
-import de.sanandrew.mods.claysoldiers.entity.soldier.EntityClaySoldier;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.Upgrades;
-import net.minecraftforge.event.entity.living.LivingAttackEvent;
-import net.minecraftforge.event.entity.living.LivingDeathEvent;
-import net.minecraftforge.event.entity.living.LivingEvent;
-import net.minecraftforge.event.entity.living.LivingFallEvent;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 
-public class LivingEventHandler
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
+
+public final class LivingEventHandler
 {
-    @SubscribeEvent
-    public void onAttack(LivingAttackEvent event) {
-        if( event.getSource().getTrueSource() instanceof ISoldier ) {
-            ISoldier attacker = (ISoldier) event.getSource().getTrueSource();
-            if( attacker.hasUpgrade(Upgrades.MH_SPECKLEDMELON, EnumUpgradeType.MAIN_HAND) ) {
-                event.setCanceled(true);
-            }
-        }
+    private LivingEventHandler() { }
+
+    public static void initialize() {
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> allowDamage(source));
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> allowDeath(entity, source));
     }
 
-    @SubscribeEvent
-    public void onJump(LivingEvent.LivingJumpEvent event) {
-        if( event.getEntity() instanceof ISoldier && ((ISoldier) event.getEntity()).hasUpgrade(Upgrades.MC_RABBITFOOT, EnumUpgradeType.MISC) ) {
-            event.getEntity().motionY += 0.25D;
-        }
+    /** Soldiers holding a glistering melon heal others instead of attacking them. */
+    private static boolean allowDamage(DamageSource source) {
+        return !(source.getEntity() instanceof ISoldier<?> attacker) || !attacker.hasUpgrade(Upgrades.MH_SPECKLEDMELON, EnumUpgradeType.MAIN_HAND);
     }
 
-    @SubscribeEvent
-    public void onFall(LivingFallEvent event) {
-        if( event.getEntity() instanceof EntityClaySoldier ) {
-            EntityClaySoldier soldier = (EntityClaySoldier) event.getEntity();
-            if( soldier.hasUpgrade(Upgrades.MC_FEATHER, EnumUpgradeType.MISC) && !soldier.hasUpgrade(Upgrades.CR_IRONINGOT, EnumUpgradeType.CORE)
-                && !event.getEntity().isRiding() )
-            {
-                event.setCanceled(true);
-            }
-        }
-    }
-
-    @SubscribeEvent
-    public void onDeath(LivingDeathEvent event) {
-        if( event.getEntity() instanceof ISoldier && event.getSource().getTrueSource() instanceof ISoldier ) {
-            ISoldier dying = (ISoldier) event.getEntity();
-            ISoldier attacker = (ISoldier) event.getSource().getTrueSource();
-
-            if( attacker.hasUpgrade(Upgrades.MC_ENDERPEARL, EnumUpgradeType.MISC) && !dying.hasUpgrade(Upgrades.MC_ENDERPEARL, EnumUpgradeType.MISC)
-                        && !dying.hasUpgrade(Upgrades.MC_WHEATSEEDS, EnumUpgradeType.MISC) )
-            {
-                event.setCanceled(true);
-                ISoldierUpgradeInst upgInst = attacker.getUpgradeInstance(Upgrades.MC_ENDERPEARL, EnumUpgradeType.MISC);
+    /** Soldiers killed by a zombified soldier become one themselves. */
+    private static boolean allowDeath(LivingEntity entity, DamageSource source) {
+        if( entity instanceof ISoldier<?> dying && source.getEntity() instanceof ISoldier<?> attacker ) {
+            ISoldierUpgradeInst upgInst = attacker.getUpgradeInstance(Upgrades.MC_ENDERPEARL, EnumUpgradeType.MISC);
+            if( upgInst != null && !dying.hasUpgrade(Upgrades.MC_ENDERPEARL, EnumUpgradeType.MISC) && !dying.hasUpgrade(Upgrades.MC_WHEATSEEDS, EnumUpgradeType.MISC) ) {
                 upgInst.getUpgrade().onAttackSuccess(attacker, upgInst, dying.getEntity());
+                return !entity.isAlive();
             }
         }
+
+        return true;
     }
 }

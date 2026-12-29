@@ -8,50 +8,36 @@ package de.sanandrew.mods.claysoldiers.registry.upgrade.misc;
 
 import de.sanandrew.mods.claysoldiers.api.CsmConstants;
 import de.sanandrew.mods.claysoldiers.api.attribute.AttributeHelper;
-import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgFunctions;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgradeType;
+import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgrade;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgradeInst;
-import de.sanandrew.mods.sanlib.lib.util.ItemStackUtils;
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.entity.ai.attributes.AttributeModifier;
-import net.minecraft.init.Blocks;
-import net.minecraft.init.Items;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.item.EnumDyeColor;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.NonNullList;
-
-import javax.annotation.Nonnull;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
-
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.UpgradeFunctions;
+import de.sanandrew.mods.claysoldiers.util.CsmSounds;
+import de.sanandrew.mods.claysoldiers.util.ItemStackUtils;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
+
+import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+import java.util.function.Function;
+import java.util.stream.Stream;
 
 @UpgradeFunctions({EnumUpgFunctions.ON_DEATH})
 public class UpgradeGoggles
         implements ISoldierUpgrade
 {
-    private static final ItemStack[] UPG_ITEMS;
-
-    static {
-        List<ItemStack> itms = new ArrayList<>();
-        itms.add(new ItemStack(Blocks.GLASS, 1));
-        itms.add(new ItemStack(Items.GLASS_BOTTLE, 1));
-        itms.add(new ItemStack(Blocks.GLASS_PANE, 1));
-        for( EnumDyeColor clr : EnumDyeColor.values() ) {
-            itms.add(new ItemStack(Blocks.STAINED_GLASS, 1, clr.getMetadata()));
-            itms.add(new ItemStack(Blocks.STAINED_GLASS_PANE, 1, clr.getMetadata()));
-        }
-
-        UPG_ITEMS = itms.toArray(new ItemStack[0]);
-    }
+    private static final Item[] UPG_ITEMS = Stream.of(Stream.of(Items.GLASS, Items.GLASS_BOTTLE, Items.GLASS_PANE), Items.STAINED_GLASS.asList().stream(),
+                                                      Items.STAINED_GLASS_PANE.asList().stream()).flatMap(Function.identity()).toArray(Item[]::new);
 
     @Override
     public String getModId() {
@@ -64,12 +50,10 @@ public class UpgradeGoggles
     }
 
     @Override
-    @Nonnull
-    public ItemStack[] getStacks() {
+    public Item[] getItems() {
         return UPG_ITEMS;
     }
 
-    @Nonnull
     @Override
     public EnumUpgradeType getType(IHandedUpgradeable checker) {
         return EnumUpgradeType.MISC;
@@ -86,31 +70,33 @@ public class UpgradeGoggles
     }
 
     @Override
-    public void writeSyncData(ByteBuf buf, NBTTagCompound nbt) {
-        buf.writeByte(nbt.hasKey("color") ? nbt.getByte("color") : -1);
+    public void writeSyncData(RegistryFriendlyByteBuf buf, CompoundTag nbt) {
+        buf.writeByte(nbt.contains("color") ? nbt.getByteOr("color", (byte) 0) : -1);
     }
 
     @Override
-    public void readSyncData(ByteBuf buf, NBTTagCompound nbt) {
+    public void readSyncData(RegistryFriendlyByteBuf buf, CompoundTag nbt) {
         byte color = buf.readByte();
         if( color >= 0 ) {
-            nbt.setByte("color", color);
+            nbt.putByte("color", color);
         }
     }
 
     @Override
     public void onAdded(ISoldier<?> soldier, ItemStack stack, ISoldierUpgradeInst upgradeInst) {
-        if( !soldier.getEntity().world.isRemote ) {
+        if( !soldier.getEntity().level().isClientSide() ) {
             ItemStack orig = stack.copy();
-            if( ItemStackUtils.isBlock(stack, Blocks.GLASS_PANE) || ItemStackUtils.isBlock(stack, Blocks.STAINED_GLASS_PANE) || ItemStackUtils.isItem(stack, Items.GLASS_BOTTLE) ) {
-                soldier.getEntity().playSound(SoundEvents.ENTITY_ITEM_PICKUP, 0.2F, ((MiscUtils.RNG.randomFloat() - MiscUtils.RNG.randomFloat()) * 0.7F + 1.0F) * 2.0F);
+            if( ItemStackUtils.isItem(stack, Items.GLASS_PANE) || ItemStackUtils.isItem(stack, Items.STAINED_GLASS_PANE) || ItemStackUtils.isItem(stack, Items.GLASS_BOTTLE) ) {
+                soldier.getEntity().playSound(SoundEvents.ITEM_PICKUP, 0.2F, MiscUtils.randomPitch());
                 stack.shrink(1);
             } else {
-                soldier.getEntity().playSound(SoundEvents.BLOCK_GLASS_BREAK, 0.2F, ((MiscUtils.RNG.randomFloat() - MiscUtils.RNG.randomFloat()) * 0.7F + 1.0F) * 2.0F);
+                soldier.getEntity().playSound(CsmSounds.GLASS_BREAK, 0.2F, MiscUtils.randomPitch());
             }
 
-            if( ItemStackUtils.isBlock(orig, Blocks.STAINED_GLASS) || ItemStackUtils.isBlock(orig, Blocks.STAINED_GLASS_PANE) ) {
-                upgradeInst.getNbtData().setByte("color", (byte) orig.getItemDamage());
+            if( ItemStackUtils.isItem(orig, Items.STAINED_GLASS) ) {
+                upgradeInst.getNbtData().putByte("color", (byte) MiscUtils.getColor(orig, Items.STAINED_GLASS).getId());
+            } else if( ItemStackUtils.isItem(orig, Items.STAINED_GLASS_PANE) ) {
+                upgradeInst.getNbtData().putByte("color", (byte) MiscUtils.getColor(orig, Items.STAINED_GLASS_PANE).getId());
             }
 
             AttributeHelper.tryApplyFollowRangeModifier(soldier.getEntity(), FOLLOW_RNG);
@@ -120,10 +106,10 @@ public class UpgradeGoggles
     @Override
     public void onDeath(ISoldier<?> soldier, ISoldierUpgradeInst upgradeInst, DamageSource dmgSource, NonNullList<ItemStack> drops) {
         ItemStack saved = upgradeInst.getSavedStack();
-        if( ItemStackUtils.isBlock(saved, Blocks.GLASS_PANE) || ItemStackUtils.isBlock(saved, Blocks.STAINED_GLASS_PANE) || ItemStackUtils.isItem(saved, Items.GLASS_BOTTLE) ) {
+        if( ItemStackUtils.isItem(saved, Items.GLASS_PANE) || ItemStackUtils.isItem(saved, Items.STAINED_GLASS_PANE) || ItemStackUtils.isItem(saved, Items.GLASS_BOTTLE) ) {
             drops.add(saved);
         }
     }
 
-    private static final AttributeModifier FOLLOW_RNG = new AttributeModifier(UUID.fromString("B58968E4-6273-4BEA-93FC-B03120CE5C51"), CsmConstants.ID + ".goggle_upg", 16.0D, 0);
+    private static final AttributeModifier FOLLOW_RNG = new AttributeModifier(CsmConstants.id("goggle_upg"), 16.0D, AttributeModifier.Operation.ADD_VALUE);
 }

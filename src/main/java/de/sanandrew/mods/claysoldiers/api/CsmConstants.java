@@ -6,6 +6,7 @@
    *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.api;
 
+import net.minecraft.resources.Identifier;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -13,15 +14,16 @@ public final class CsmConstants
 {
     public static final String ID = "claysoldiers";
     public static final Logger LOG = LogManager.getLogger(ID);
-    public static final String VERSION = "3.0.0-beta.2";
-    public static final String CHANNEL = "ClaySoldiersNWCH";
     public static final String NAME = "Clay Soldiers Mod";
-    public static final String DEPENDENCIES = "required-after:forge@[14.23.2.2611,];required-after:sanlib@[1.5.0,]";
-    public static final String GUI_FACTORY = "de.sanandrew.mods.claysoldiers.client.gui.config.CsmGuiFactory";
 
-    public static final String MOD_PROXY_CLIENT = "de.sanandrew.mods.claysoldiers.client.util.ClientProxy";
-    public static final String MOD_PROXY_SERVER = "de.sanandrew.mods.claysoldiers.util.CommonProxy";
+    /** The entrypoint key plugins use in their fabric.mod.json to register an {@link ICsmPlugin}. */
+    public static final String PLUGIN_ENTRYPOINT = "claysoldiers";
+    /** The entrypoint key plugins use in their fabric.mod.json to register an ICsmClientPlugin. */
+    public static final String CLIENT_PLUGIN_ENTRYPOINT = "claysoldiers_client";
 
-    public static final String API_ID = "claysoldiers_api";
-    public static final String API_VERSION = "2.0.0-beta.2";
+    private CsmConstants() { }
+
+    public static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(ID, path);
+    }
 }

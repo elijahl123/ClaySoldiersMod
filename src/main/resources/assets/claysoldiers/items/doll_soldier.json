@@ -1,0 +1,135 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "claysoldiers:team_model",
+    "cases": [
+      {
+        "when": "claysoldiers:soldiers/clay",
+        "model": {
+          "type": "minecraft:model",
+          "model": "claysoldiers:item/soldiers/clay",
+          "tints": [
+            {
+              "type": "claysoldiers:doll_color",
+              "layer": 0
+            }
+          ]
+        }
+      },
+      {
+        "when": "claysoldiers:soldiers/melon",
+        "model": {
+          "type": "minecraft:model",
+          "model": "claysoldiers:item/soldiers/melon",
+          "tints": [
+            {
+              "type": "claysoldiers:doll_color",
+              "layer": 0
+            }
+          ]
+        }
+      },
+      {
+        "when": "claysoldiers:soldiers/pumpkin",
+        "model": {
+          "type": "minecraft:model",
+          "model": "claysoldiers:item/soldiers/pumpkin",
+          "tints": [
+            {
+              "type": "claysoldiers:doll_color",
+              "layer": 0
+            }
+          ]
+        }
+      },
+      {
+        "when": "claysoldiers:soldiers/redstone",
+        "model": {
+          "type": "minecraft:model",
+          "model": "claysoldiers:item/soldiers/redstone",
+          "tints": [
+            {
+              "type": "claysoldiers:doll_color",
+              "layer": 0
+            }
+          ]
+        }
+      },
+      {
+        "when": "claysoldiers:soldiers/coal",
+        "model": {
+          "type": "minecraft:model",
+          "model": "claysoldiers:item/soldiers/coal",
+          "tints": [
+            {
+              "type": "claysoldiers:doll_color",
+              "layer": 0
+            }
+          ]
+        }
+      },
+      {
+        "when": "claysoldiers:soldiers/glass",
+        "model": {
+          "type": "minecraft:model",
+          "model": "claysoldiers:item/soldiers/glass",
+          "tints": [
+            {
+              "type": "claysoldiers:doll_color",
+              "layer": 0
+            }
+          ]
+        }
+      },
+      {
+        "when": "claysoldiers:soldiers/carrot",
+        "model": {
+          "type": "minecraft:model",
+          "model": "claysoldiers:item/soldiers/carrot",
+          "tints": [
+            {
+              "type": "claysoldiers:doll_color",
+              "layer": 0
+            }
+          ]
+        }
+      },
+      {
+        "when": "claysoldiers:soldiers/potato",
+        "model": {
+          "type": "minecraft:model",
+          "model": "claysoldiers:item/soldiers/potato",
+          "tints": [
+            {
+              "type": "claysoldiers:doll_color",
+              "layer": 0
+            }
+          ]
+        }
+      },
+      {
+        "when": "claysoldiers:soldiers/beetroot",
+        "model": {
+          "type": "minecraft:model",
+          "model": "claysoldiers:item/soldiers/beetroot",
+          "tints": [
+            {
+              "type": "claysoldiers:doll_color",
+              "layer": 0
+            }
+          ]
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "claysoldiers:item/soldiers/clay",
+      "tints": [
+        {
+          "type": "claysoldiers:doll_color",
+          "layer": 0
+        }
+      ]
+    }
+  }
+}

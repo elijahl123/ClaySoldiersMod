@@ -11,9 +11,8 @@ import de.sanandrew.mods.claysoldiers.api.attribute.AttributeHelper;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.effect.ISoldierEffect;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.effect.ISoldierEffectInst;
-import net.minecraft.entity.ai.attributes.AttributeModifier;
 
-import java.util.UUID;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 
 public class EffectSlimeball
         implements ISoldierEffect
@@ -39,6 +38,6 @@ public class EffectSlimeball
         return true;
     }
 
-    private static final AttributeModifier STANDSTILL = new AttributeModifier(UUID.fromString("D9C0D2CC-4CB7-4854-A8DC-AC9EEE9B9AB2"), CsmConstants.ID + ".slimeball.mv", -1.0D, 2);
-    private static final AttributeModifier FULL_KB_RESIST = new AttributeModifier(UUID.fromString("1622C34B-CF15-4329-9086-BBAC1989FE49"), CsmConstants.ID + ".slimeball.kb", 1.0D, 0);
+    private static final AttributeModifier STANDSTILL = new AttributeModifier(CsmConstants.id("slimeball.mv"), -1.0D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+    private static final AttributeModifier FULL_KB_RESIST = new AttributeModifier(CsmConstants.id("slimeball.kb"), 1.0D, AttributeModifier.Operation.ADD_VALUE);
 }

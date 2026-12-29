@@ -1,8 +1,8 @@
 /* ******************************************************************************************************************
    * Authors:   SanAndreasP
-   * Copyright: SanAndreasP, SilverChiren and CliffracerX
-   * License:   Creative Commons Attribution-NonCommercial-ShareAlike 3.0 Unported
-   *            (http://creativecommons.org/licenses/by-nc-sa/3.0/)
+   * Copyright: SanAndreasP
+   * License:   Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+   *                http://creativecommons.org/licenses/by-nc-sa/4.0/
    *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.entity.soldier;
 
@@ -20,7 +20,9 @@ import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgrade
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgradeInst;
 import de.sanandrew.mods.claysoldiers.api.event.SoldierDeathEvent;
 import de.sanandrew.mods.claysoldiers.api.event.SoldierTargetEnemyEvent;
+import de.sanandrew.mods.claysoldiers.config.CsmConfig;
 import de.sanandrew.mods.claysoldiers.entity.EntityHelper;
+import de.sanandrew.mods.claysoldiers.entity.EntityRegistry;
 import de.sanandrew.mods.claysoldiers.entity.ai.EntityAIFollowEnemy;
 import de.sanandrew.mods.claysoldiers.entity.ai.EntityAIFollowInventory;
 import de.sanandrew.mods.claysoldiers.entity.ai.EntityAIFollowTarget;
@@ -40,49 +42,53 @@ import de.sanandrew.mods.claysoldiers.registry.upgrade.UpgradeEntry;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.UpgradeRegistry;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.Upgrades;
 import de.sanandrew.mods.claysoldiers.util.ClaySoldiersMod;
-import de.sanandrew.mods.claysoldiers.util.CsmConfig;
+import de.sanandrew.mods.claysoldiers.util.CsmSounds;
 import de.sanandrew.mods.claysoldiers.util.EnumParticle;
-import de.sanandrew.mods.sanlib.lib.util.ItemStackUtils;
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import de.sanandrew.mods.sanlib.lib.util.UuidUtils;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.block.material.Material;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityCreature;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.SharedMonsterAttributes;
-import net.minecraft.entity.ai.EntityAIBase;
-import net.minecraft.entity.ai.EntityAILookIdle;
-import net.minecraft.entity.ai.EntityAIMoveTowardsRestriction;
-import net.minecraft.entity.ai.EntityAIWander;
-import net.minecraft.entity.item.EntityItem;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.nbt.NBTTagList;
-import net.minecraft.network.datasync.DataParameter;
-import net.minecraft.network.datasync.DataSerializers;
-import net.minecraft.network.datasync.EntityDataManager;
-import net.minecraft.pathfinding.PathNavigateGround;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.NonNullList;
-import net.minecraft.util.SoundEvent;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
-import net.minecraftforge.common.util.Constants;
-import net.minecraftforge.fml.common.eventhandler.Event;
-import net.minecraftforge.fml.common.registry.IEntityAdditionalSpawnData;
-import net.minecraftforge.fml.relauncher.Side;
-import net.minecraftforge.fml.relauncher.SideOnly;
+import de.sanandrew.mods.claysoldiers.util.ItemStackUtils;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
+import de.sanandrew.mods.claysoldiers.util.UuidUtils;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.TriState;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
 import org.apache.commons.lang3.mutable.MutableFloat;
 import org.apache.commons.lang3.mutable.MutableInt;
+import org.jspecify.annotations.Nullable;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
-import java.io.UnsupportedEncodingException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
@@ -95,29 +101,36 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ConcurrentNavigableMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 
 public class EntityClaySoldier
-        extends EntityCreature
-        implements ISoldier<EntityClaySoldier>, IEntityAdditionalSpawnData, ITargetingEntity<EntityClaySoldier>
+        extends PathfinderMob
+        implements ISoldier<EntityClaySoldier>, ITargetingEntity<EntityClaySoldier>
 {
-    private static final DataParameter<UUID> TEAM_PARAM = EntityDataManager.createKey(EntityClaySoldier.class, DataSerializerUUID.INSTANCE);
-    private static final DataParameter<Byte> TEXTURE_TYPE_PARAM = EntityDataManager.createKey(EntityClaySoldier.class, DataSerializers.BYTE);
-    private static final DataParameter<Byte> TEXTURE_ID_PARAM = EntityDataManager.createKey(EntityClaySoldier.class, DataSerializers.BYTE);
-    private final DataWatcherBooleans<EntityClaySoldier> dwBooleans;
+    private static final EntityDataAccessor<UUID> TEAM_PARAM = SynchedEntityData.defineId(EntityClaySoldier.class, DataSerializerUUID.INSTANCE);
+    private static final EntityDataAccessor<Byte> TEXTURE_TYPE_PARAM = SynchedEntityData.defineId(EntityClaySoldier.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Byte> TEXTURE_ID_PARAM = SynchedEntityData.defineId(EntityClaySoldier.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Integer> BOOLEANS_PARAM = SynchedEntityData.defineId(EntityClaySoldier.class, EntityDataSerializers.INT);
+
+    private static final EntityDimensions BIG_DIMENSIONS = EntityDimensions.scalable(0.34F, 0.8F);
+
+    private final DataWatcherBooleans dwBooleans;
 
     private final Map<EnumUpgFunctions, ConcurrentNavigableMap<Integer, Queue<ISoldierUpgradeInst>>> upgradeFuncMap;
     private final Queue<ISoldierUpgradeInst> upgradeSyncList;
     private final Map<UpgradeEntry, ISoldierUpgradeInst> upgradeMap;
-    private final Queue<EntityAIBase> removedTasks;
+
+    private final Queue<Goal> removedTasks;
+
     private final Map<ISoldierEffect, ISoldierEffectInst> effectMap;
     private final Queue<ISoldierEffectInst> effectSyncList;
 
-    @Nonnull
     private ItemStack doll = ItemStack.EMPTY;
-    public Boolean i58O55;
 
+    @Nullable
+    public Boolean i58O55;
+    @Nullable
     public Entity followingEntity;
+    @Nullable
     public BlockPos followingBlock;
 
     private double prevChasingPosX;
@@ -129,47 +142,34 @@ public class EntityClaySoldier
 
     private final PathHelper pathHelper;
 
-    public EntityClaySoldier(World world) {
-        super(world);
+    public EntityClaySoldier(EntityType<? extends EntityClaySoldier> entityType, Level level) {
+        super(entityType, level);
 
-        this.stepHeight = 0.1F;
-        this.ignoreFrustumCheck = true;
-        this.jumpMovementFactor = 0.2F;
-
-        this.setSize(0.2F, 0.4F);
-
-        this.dataManager.register(TEAM_PARAM, TeamRegistry.NULL_TEAM.getId());
-        this.dataManager.register(TEXTURE_TYPE_PARAM, (byte) 0x00);
-        this.dataManager.register(TEXTURE_ID_PARAM, (byte) 0x00);
-
-        this.dwBooleans = new DataWatcherBooleans<>(this);
-        this.dwBooleans.registerDwValue();
+        this.dwBooleans = new DataWatcherBooleans(this, BOOLEANS_PARAM);
 
         this.upgradeFuncMap = initUpgFuncMap();
         this.upgradeSyncList = new ConcurrentLinkedQueue<>();
         this.upgradeMap = new ConcurrentHashMap<>();
+
         this.removedTasks = new ConcurrentLinkedQueue<>();
 
         this.effectSyncList = new ConcurrentLinkedQueue<>();
         this.effectMap = new ConcurrentHashMap<>();
 
-        ((PathNavigateGround) this.getNavigator()).setCanSwim(true);
-
-        this.pathHelper = new PathHelper(this);
+        this.getNavigation().setCanFloat(true);
+        this.pathHelper = new PathHelper(this, this.goalSelector);
     }
 
-    public EntityClaySoldier(World world, @Nonnull ITeam team, @Nonnull ItemStack doll) {
-        this(world, team);
+    public EntityClaySoldier(Level level, ITeam team, ItemStack doll) {
+        this(level, team);
 
         this.doll = doll;
-
         this.setLeftHanded(MiscUtils.RNG.randomInt(100) < 10);
     }
 
-    public EntityClaySoldier(World world, @Nonnull ITeam team) {
-        this(world);
-
-        this.dataManager.set(TEAM_PARAM, team.getId());
+    public EntityClaySoldier(Level level, ITeam team) {
+        this(EntityRegistry.CLAY_SOLDIER, level);
+        this.entityData.set(TEAM_PARAM, team.getId());
 
         if( MiscUtils.RNG.randomInt(1_000_000) == 0 ) {
             int[] texIds = team.getUniqueTextureIds();
@@ -187,40 +187,46 @@ public class EntityClaySoldier
         }
     }
 
-    @Override
-    protected void initEntityAI() {
-        this.tasks.addTask(0, new EntityAIMoveAwayFromCorners(this, 0.75D));
-        this.tasks.addTask(1, new EntityAIFollowTarget.Fallen(this, 1.0D));
-        this.tasks.addTask(2, new EntityAIFollowTarget.Upgrade(this, 1.0D));
-        this.tasks.addTask(2, new EntityAIFollowTarget.Mount(this, 1.0D));
-        this.tasks.addTask(2, new EntityAIFollowInventory(this, 1.0D));
-        this.tasks.addTask(3, new EntityAIFollowTarget.King(this, 1.0D));
-        this.tasks.addTask(4, new EntityAIFollowEnemy.RangedSoldier(this, 1.0D));
-        this.tasks.addTask(5, new EntityAIFollowEnemy.Meelee(this, 1.0D));
-        this.tasks.addTask(6, new EntityAIMoveTowardsRestriction(this, 0.5D));
-        this.tasks.addTask(7, new EntityAIWander(this, 0.5D));
-        this.tasks.addTask(8, new EntityAILookIdle(this));
-
-        this.targetTasks.addTask(1, new EntityAISearchTarget.Fallen(this));
-        this.targetTasks.addTask(2, new EntityAISearchTarget.Upgrade(this));
-        this.targetTasks.addTask(2, new EntityAISearchInventory(this));
-        this.targetTasks.addTask(2, new EntityAISearchTarget.Mount(this));
-        this.targetTasks.addTask(3, new EntityAISearchTarget.King(this));
-        this.targetTasks.addTask(4, new EntityAISearchTarget.Enemy(this));
+    public static AttributeSupplier.Builder createAttributes() {
+        return createMobAttributes().add(Attributes.ATTACK_DAMAGE, CsmConfig.Entities.Soldiers.attackDamage)
+                                    .add(Attributes.MOVEMENT_SPEED, CsmConfig.Entities.Soldiers.movementSpeed)
+                                    .add(Attributes.MAX_HEALTH, CsmConfig.Entities.Soldiers.maxHealth)
+                                    .add(Attributes.FOLLOW_RANGE, CsmConfig.Entities.Soldiers.followRange)
+                                    .add(Attributes.STEP_HEIGHT, 0.1D)
+                                    .add(CsmMobAttributes.KB_RESISTANCE)
+                                    .add(CsmMobAttributes.MV_FWDIRECTION);
     }
 
     @Override
-    protected void applyEntityAttributes() {
-        super.applyEntityAttributes();
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
 
-        this.getAttributeMap().registerAttribute(SharedMonsterAttributes.ATTACK_DAMAGE);
-        this.getAttributeMap().registerAttribute(CsmMobAttributes.KB_RESISTANCE);
-        this.getAttributeMap().registerAttribute(CsmMobAttributes.MV_FWDIRECTION);
+        builder.define(TEAM_PARAM, TeamRegistry.NULL_TEAM.getId());
+        builder.define(TEXTURE_TYPE_PARAM, (byte) 0x00);
+        builder.define(TEXTURE_ID_PARAM, (byte) 0x00);
+        builder.define(BOOLEANS_PARAM, 0);
+    }
 
-        this.getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED).setBaseValue(CsmConfig.Entities.Soldiers.movementSpeed);
-        this.getEntityAttribute(SharedMonsterAttributes.ATTACK_DAMAGE).setBaseValue(CsmConfig.Entities.Soldiers.attackDamage);
-        this.getEntityAttribute(SharedMonsterAttributes.MAX_HEALTH).setBaseValue(CsmConfig.Entities.Soldiers.maxHealth);
-        this.getEntityAttribute(SharedMonsterAttributes.FOLLOW_RANGE).setBaseValue(CsmConfig.Entities.Soldiers.followRange);
+    @Override
+    protected void registerGoals() {
+        this.goalSelector.addGoal(0, new EntityAIMoveAwayFromCorners(this, 0.75D));
+        this.goalSelector.addGoal(1, new EntityAIFollowTarget.Fallen(this, 1.0D));
+        this.goalSelector.addGoal(2, new EntityAIFollowTarget.Upgrade(this, 1.0D));
+        this.goalSelector.addGoal(2, new EntityAIFollowTarget.Mount(this, 1.0D));
+        this.goalSelector.addGoal(2, new EntityAIFollowInventory(this, 1.0D));
+        this.goalSelector.addGoal(3, new EntityAIFollowTarget.King(this, 1.0D));
+        this.goalSelector.addGoal(4, new EntityAIFollowEnemy.RangedSoldier(this, 1.0D));
+        this.goalSelector.addGoal(5, new EntityAIFollowEnemy.Meelee(this, 1.0D));
+        this.goalSelector.addGoal(6, new MoveTowardsRestrictionGoal(this, 0.5D));
+        this.goalSelector.addGoal(7, new RandomStrollGoal(this, 0.5D));
+        this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
+
+        this.targetSelector.addGoal(1, new EntityAISearchTarget.Fallen(this));
+        this.targetSelector.addGoal(2, new EntityAISearchTarget.Upgrade(this));
+        this.targetSelector.addGoal(2, new EntityAISearchInventory(this));
+        this.targetSelector.addGoal(2, new EntityAISearchTarget.Mount(this));
+        this.targetSelector.addGoal(3, new EntityAISearchTarget.King(this));
+        this.targetSelector.addGoal(4, new EntityAISearchTarget.Enemy(this));
     }
 
     //region upgrades
@@ -241,69 +247,48 @@ public class EntityClaySoldier
 
     @Override
     public void destroyUpgrade(ISoldierUpgrade upgrade, EnumUpgradeType type, boolean silent) {
-        UpgradeEntry entry = new UpgradeEntry(upgrade, type);
-        ISoldierUpgradeInst inst = this.upgradeMap.get(entry);
-
+        ISoldierUpgradeInst inst = this.upgradeMap.remove(new UpgradeEntry(upgrade, type));
         if( inst != null ) {
-            this.upgradeMap.remove(entry);
             this.upgradeSyncList.remove(inst);
-            this.upgradeFuncMap.forEach((key, val) -> {
-                if( Arrays.asList(UpgradeRegistry.getFuncCalls(upgrade)).contains(key) ) {
-                    val.get(upgrade.getPriority()).remove(inst);
-                }
-            });
+            this.upgradeFuncMap.forEach((key, val) -> val.values().forEach(queue -> queue.remove(inst)));
 
-            switch( upgrade.getType(this) ) {
-                case MAIN_HAND:
-                    this.setMainhandUpg(false);
-                    break;
-                case OFF_HAND:
-                    this.setOffhandUpg(false);
-                    break;
-                case BEHAVIOR:
-                    this.setBehaviorUpg(false);
-                    break;
-            }
+            this.setHandUpgrade(type, false);
 
             upgrade.onDestroyed(this, inst);
             this.callUpgradeFunc(EnumUpgFunctions.ON_OTHR_DESTROYED, othrInst -> othrInst.getUpgrade().onUpgradeDestroyed(this, othrInst, inst));
 
-            if( !this.world.isRemote ) {
+            if( !this.level().isClientSide() ) {
                 if( upgrade.syncData() ) {
-                    this.sendSyncUpgrades(false, new UpgradeEntry(upgrade, type));
+                    PacketManager.sendToAllTracking(PacketSyncUpgrades.create(this, false, List.of(inst)), this);
                 }
-            }
 
-            if( !silent ) {
-                ItemStack stack = inst.getSavedStack();
-                ClaySoldiersMod.proxy.spawnParticle(EnumParticle.ITEM_BREAK, this.world.provider.getDimension(), this.posX, this.posY + this.getEyeHeight(), this.posZ,
-                                                    Item.getIdFromItem(stack.getItem()), stack.getItemDamage(),
-                                                    stack.hasTagCompound() ? Objects.requireNonNull(stack.getTagCompound()).toString() : "");
+                if( !silent ) {
+                    ClaySoldiersMod.proxy.spawnParticle(EnumParticle.ITEM_BREAK, this.level(), this.getX(), this.getEyeY(), this.getZ(), inst.getSavedStack());
+                }
             }
         }
     }
 
     @Override
-    public ISoldierUpgradeInst addUpgrade(ISoldierUpgrade upgrade, @Nonnull ItemStack stack) {
-        return this.addUpgrade(upgrade, upgrade.getType(this), stack);
+    @Nullable
+    public ISoldierUpgradeInst addUpgrade(@Nullable ISoldierUpgrade upgrade, ItemStack stack) {
+        return upgrade == null ? null : this.addUpgrade(upgrade, upgrade.getType(this), stack);
     }
 
     @Override
-    public ISoldierUpgradeInst addUpgrade(ISoldierUpgrade upgrade, EnumUpgradeType type, @Nonnull ItemStack stack) {
+    @Nullable
+    public ISoldierUpgradeInst addUpgrade(@Nullable ISoldierUpgrade upgrade, EnumUpgradeType type, ItemStack stack) {
         if( upgrade == null ) {
             return null;
         }
 
-        ISoldierUpgradeInst upgInst = new SoldierUpgrade(upgrade, type, stack.copy().splitStack(1));
-
+        ISoldierUpgradeInst upgInst = new SoldierUpgrade(upgrade, type, stack.copyWithCount(1));
         this.addUpgradeInternal(upgInst);
-
         upgrade.onAdded(this, stack, upgInst);
-
         this.callUpgradeFunc(EnumUpgFunctions.ON_UPGRADE_ADDED, upgInstCl -> upgInstCl.getUpgrade().onUpgradeAdded(this, upgInstCl, upgInst));
 
-        if( upgrade.syncData() && !this.world.isRemote ) {
-            this.sendSyncUpgrades(true, new UpgradeEntry(upgrade, type));
+        if( upgrade.syncData() && !this.level().isClientSide() ) {
+            PacketManager.sendToAllTracking(PacketSyncUpgrades.create(this, true, List.of(upgInst)), this);
         }
 
         return upgInst;
@@ -311,21 +296,24 @@ public class EntityClaySoldier
 
     private void addUpgradeInternal(ISoldierUpgradeInst instance) {
         ISoldierUpgrade upgrade = instance.getUpgrade();
-        UpgradeEntry entry = new UpgradeEntry(upgrade, upgrade.getType(this));
-
-        this.upgradeMap.put(entry, instance);
+        this.upgradeMap.put(new UpgradeEntry(upgrade, instance.getUpgradeType()), instance);
         if( upgrade.syncData() ) {
             this.upgradeSyncList.add(instance);
         }
-        Arrays.asList(UpgradeRegistry.getFuncCalls(upgrade)).forEach(func -> {
-            Queue<ISoldierUpgradeInst> upgList = this.upgradeFuncMap.get(func).computeIfAbsent(upgrade.getPriority(), k -> new ConcurrentLinkedQueue<>());
-            upgList.add(instance);
-        });
 
-        switch( upgrade.getType(this)  ) {
-            case MAIN_HAND: this.setMainhandUpg(true); break;
-            case OFF_HAND: this.setOffhandUpg(true); break;
-            case BEHAVIOR: this.setBehaviorUpg(true); break;
+        for( EnumUpgFunctions func : UpgradeRegistry.getFuncCalls(upgrade) ) {
+            this.upgradeFuncMap.get(func).computeIfAbsent(upgrade.getPriority(), k -> new ConcurrentLinkedQueue<>()).add(instance);
+        }
+
+        this.setHandUpgrade(instance.getUpgradeType(), true);
+    }
+
+    private void setHandUpgrade(EnumUpgradeType type, boolean hasUpgrade) {
+        switch( type ) {
+            case MAIN_HAND -> this.setMainhandUpg(hasUpgrade);
+            case OFF_HAND -> this.setOffhandUpg(hasUpgrade);
+            case BEHAVIOR -> this.setBehaviorUpg(hasUpgrade);
+            default -> { }
         }
     }
 
@@ -335,14 +323,15 @@ public class EntityClaySoldier
     }
 
     @Override
-    public boolean hasUpgrade(ISoldierUpgrade upgrade, EnumUpgradeType type) {
+    public boolean hasUpgrade(@Nullable ISoldierUpgrade upgrade, EnumUpgradeType type) {
         return upgrade != null && this.upgradeMap.containsKey(new UpgradeEntry(upgrade, type));
     }
 
     @Override
-    public boolean canPickupUpgrade(ISoldierUpgrade upgrade, ItemStack stack) {
+    public boolean canPickupUpgrade(@Nullable ISoldierUpgrade upgrade, ItemStack stack) {
         if( upgrade != null ) {
             EnumUpgradeType type = upgrade.getType(this);
+
             return upgrade.isApplicable(this, stack) && !this.upgradeMap.containsKey(new UpgradeEntry(upgrade, type))
                            && (type != EnumUpgradeType.MAIN_HAND || !this.hasMainHandUpgrade())
                            && (type != EnumUpgradeType.OFF_HAND || !this.hasOffHandUpgrade())
@@ -354,13 +343,12 @@ public class EntityClaySoldier
 
     @Override
     public long countUpgradesOfType(EnumUpgradeType type) {
-        return this.upgradeMap.entrySet().stream().filter(entry -> entry.getKey().type == type).count();
+        return this.upgradeMap.keySet().stream().filter(entry -> entry.type == type).count();
     }
 
-    public void pickupUpgrade(EntityItem item) {
+    public void pickupUpgrade(ItemEntity item) {
         ItemStack stack = item.getItem();
-
-        if( stack.getCount() < 1 ) {
+        if( stack.isEmpty() ) {
             return;
         }
 
@@ -374,6 +362,10 @@ public class EntityClaySoldier
             if( Arrays.asList(UpgradeRegistry.getFuncCalls(upg)).contains(EnumUpgFunctions.ON_PICKUP) ) {
                 upg.onPickup(this, item, upgInst);
             }
+
+            if( stack.isEmpty() ) {
+                item.discard();
+            }
         }
     }
 
@@ -381,22 +373,16 @@ public class EntityClaySoldier
         this.upgradeFuncMap.get(funcCall).forEach((key, val) -> val.forEach(forEach));
     }
 
-    private void sendSyncUpgrades(boolean add, UpgradeEntry... upgrades) {
-        PacketManager.sendToAllAround(new PacketSyncUpgrades(this, add, upgrades), this.world.provider.getDimension(), this.posX, this.posY, this.posZ, 64.0D);
-    }
-
     @Override
+    @Nullable
     public ISoldierUpgradeInst getUpgradeInstance(ISoldierUpgrade upgrade, EnumUpgradeType type) {
-        return getUpgradeInstance(new UpgradeEntry(upgrade, type));
+        return this.upgradeMap.get(new UpgradeEntry(upgrade, type));
     }
 
     @Override
+    @Nullable
     public ISoldierUpgradeInst getUpgradeInstance(UUID upgradeId, EnumUpgradeType type) {
-        return getUpgradeInstance(new UpgradeEntry(UpgradeRegistry.INSTANCE.getUpgrade(upgradeId), type));
-    }
-
-    public ISoldierUpgradeInst getUpgradeInstance(UpgradeEntry entry) {
-        return this.upgradeMap.get(entry);
+        return this.getUpgradeInstance(UpgradeRegistry.INSTANCE.getUpgrade(upgradeId), type);
     }
 
     public void setMainhandUpg(boolean hasUpgrade) {
@@ -422,34 +408,31 @@ public class EntityClaySoldier
     //region effects
     @Override
     public void expireEffect(ISoldierEffect effect) {
-        ISoldierEffectInst inst = this.effectMap.get(effect);
+        ISoldierEffectInst inst = this.effectMap.remove(effect);
+        if( inst == null ) {
+            return;
+        }
 
-        this.effectMap.remove(effect);
         this.effectSyncList.remove(inst);
-
         effect.onExpired(this, inst);
-
-        if( !this.world.isRemote ) {
-            if( effect.syncData() ) {
-                this.sendSyncEffects(false, inst);
-            }
+        if( effect.syncData() && !this.level().isClientSide() ) {
+            PacketManager.sendToAllTracking(PacketSyncEffects.create(this, false, List.of(inst)), this);
         }
     }
 
     @Override
-    public ISoldierEffectInst addEffect(ISoldierEffect effect, int duration) {
+    @Nullable
+    public ISoldierEffectInst addEffect(@Nullable ISoldierEffect effect, int duration) {
         if( effect == null ) {
             return null;
         }
 
         ISoldierEffectInst effInst = new SoldierEffect(effect, duration);
-
         this.addEffectInternal(effInst);
-
         effect.onAdded(this, effInst);
 
-        if( effect.syncData() && !this.world.isRemote ) {
-            this.sendSyncEffects(true, effInst);
+        if( effect.syncData() && !this.level().isClientSide() ) {
+            PacketManager.sendToAllTracking(PacketSyncEffects.create(this, true, List.of(effInst)), this);
         }
 
         return effInst;
@@ -457,15 +440,13 @@ public class EntityClaySoldier
 
     private void addEffectInternal(ISoldierEffectInst instance) {
         ISoldierEffect effect = instance.getEffect();
-
-        this.effectMap.put(effect, instance);
+        ISoldierEffectInst prevInstance = this.effectMap.put(effect, instance);
+        if( prevInstance != null ) {
+            this.effectSyncList.remove(prevInstance);
+        }
         if( effect.syncData() ) {
             this.effectSyncList.add(instance);
         }
-    }
-
-    private void sendSyncEffects(boolean add, ISoldierEffectInst... effects) {
-        PacketManager.sendToAllAround(new PacketSyncEffects(this, add, effects), this.world.provider.getDimension(), this.posX, this.posY, this.posZ, 64.0D);
     }
 
     @Override
@@ -474,13 +455,14 @@ public class EntityClaySoldier
     }
 
     @Override
-    public boolean hasEffect(ISoldierEffect effect) {
-        return this.effectMap.containsKey(effect);
+    public boolean hasEffect(@Nullable ISoldierEffect effect) {
+        return effect != null && this.effectMap.containsKey(effect);
     }
 
     @Override
-    public int getEffectDurationLeft(ISoldierEffect effect) {
-        return this.effectMap.containsKey(effect) ? this.effectMap.get(effect).getDurationLeft() : -1;
+    public int getEffectDurationLeft(@Nullable ISoldierEffect effect) {
+        ISoldierEffectInst inst = this.getEffectInstance(effect);
+        return inst != null ? inst.getDurationLeft() : -1;
     }
 
     @Override
@@ -489,34 +471,63 @@ public class EntityClaySoldier
     }
 
     @Override
+    @Nullable
     public ISoldierEffectInst getEffectInstance(UUID effectId) {
-        return getEffectInstance(EffectRegistry.INSTANCE.getEffect(effectId));
+        return this.getEffectInstance(EffectRegistry.INSTANCE.getEffect(effectId));
     }
 
     @Override
-    public ISoldierEffectInst getEffectInstance(ISoldierEffect entry) {
-        return this.effectMap.get(entry);
+    @Nullable
+    public ISoldierEffectInst getEffectInstance(@Nullable ISoldierEffect entry) {
+        return entry == null ? null : this.effectMap.get(entry);
     }
     //endregion
 
     //region ai and movement
-    @Override
-    public void setAIMoveSpeed(float speedIn) {
-        super.setAIMoveSpeed(speedIn * (float) this.getEntityAttribute(CsmMobAttributes.MV_FWDIRECTION).getAttributeValue());
+    private float getMovementDirection() {
+        return (float) this.getAttributeValue(CsmMobAttributes.MV_FWDIRECTION);
     }
 
     @Override
-    public void setMoveForward(float amount) {
-        super.setMoveForward(amount * (float) this.getEntityAttribute(CsmMobAttributes.MV_FWDIRECTION).getAttributeValue());
+    public void setSpeed(float speed) {
+        super.setSpeed(speed * this.getMovementDirection());
     }
 
     @Override
-    public void setMoveStrafing(float amount) {
-        super.setMoveStrafing(amount * (float) this.getEntityAttribute(CsmMobAttributes.MV_FWDIRECTION).getAttributeValue());
+    public void setZza(float zza) {
+        super.setZza(zza * this.getMovementDirection());
     }
 
     @Override
-    public void removeTask(EntityAIBase task) {
+    public void setXxa(float xxa) {
+        super.setXxa(xxa * this.getMovementDirection());
+    }
+
+    @Override
+    protected float getFlyingSpeed() {
+        return 0.2F;
+    }
+
+    @Override
+    public void jumpFromGround() {
+        super.jumpFromGround();
+
+        if( this.hasUpgrade(Upgrades.MC_RABBITFOOT, EnumUpgradeType.MISC) ) {
+            this.addDeltaMovement(new Vec3(0.0D, 0.25D, 0.0D));
+        }
+    }
+
+    @Override
+    public boolean causeFallDamage(double fallDistance, float damageModifier, DamageSource damageSource) {
+        if( this.hasUpgrade(Upgrades.MC_FEATHER, EnumUpgradeType.MISC) && !this.hasUpgrade(Upgrades.CR_IRONINGOT, EnumUpgradeType.CORE) && !this.isPassenger() ) {
+            return false;
+        }
+
+        return super.causeFallDamage(fallDistance, damageModifier, damageSource);
+    }
+
+    @Override
+    public void removeTask(Goal task) {
         this.removedTasks.offer(task);
     }
 
@@ -526,39 +537,29 @@ public class EntityClaySoldier
     }
 
     @Override
-    public boolean attackEntityAsMob(Entity entityIn) {
-        if( !(entityIn instanceof EntityLivingBase) ) {
+    public boolean doHurtTarget(ServerLevel level, Entity target) {
+        if( !(target instanceof LivingEntity trevor) ) {
             return false;
         }
 
-        EntityLivingBase trevor = ((EntityLivingBase) entityIn);
-
-        MutableFloat attackDmg = new MutableFloat(this.getEntityAttribute(SharedMonsterAttributes.ATTACK_DAMAGE).getAttributeValue());
-
-        DamageSource dmgSrc = DamageSource.causeMobDamage(this);
+        MutableFloat attackDmg = new MutableFloat(this.getAttributeValue(Attributes.ATTACK_DAMAGE));
+        DamageSource dmgSrc = this.damageSources().mobAttack(this);
 
         this.callUpgradeFunc(EnumUpgFunctions.ON_ATTACK, upg -> upg.getUpgrade().onAttack(this, upg, trevor, dmgSrc, attackDmg));
-
-        boolean attackSuccess = trevor.attackEntityFrom(dmgSrc, attackDmg.floatValue());
+        boolean attackSuccess = trevor.hurtServer(level, dmgSrc, attackDmg.floatValue());
 
         if( attackSuccess ) {
-            if( this.i58O55 != null && this.i58O55 ) this.world.getEntitiesWithinAABB(EntityClaySoldier.class, this.getEntityBoundingBox().grow(1.0D), entity -> entity != null && entity != trevor && entity.getSoldierTeam() != this.getSoldierTeam()).forEach(entity -> entity.attackEntityFrom(dmgSrc, attackDmg.floatValue()));
-
-            int fireAspectMod = EnchantmentHelper.getFireAspectModifier(this);
-
-            if( fireAspectMod > 0 ) {
-                trevor.setFire(fireAspectMod * 4);
+            if( Boolean.TRUE.equals(this.i58O55) ) {
+                level.getEntitiesOfClass(EntityClaySoldier.class, this.getBoundingBox().inflate(1.0D), entity -> entity != trevor && entity.getSoldierTeam() != this.getSoldierTeam())
+                     .forEach(entity -> entity.hurtServer(level, dmgSrc, attackDmg.floatValue()));
             }
 
-            this.applyEnchantments(this, trevor);
-
-            float additDifficulty = this.world.getDifficultyForLocation(new BlockPos(this)).getAdditionalDifficulty();
-            if( !ItemStackUtils.isValid(this.getHeldItemMainhand()) ) {
-                if( this.isBurning() && this.rand.nextFloat() < additDifficulty * 0.3F ) {
-                    trevor.setFire(2 * (int)additDifficulty);
-                }
+            float additDifficulty = level.getCurrentDifficultyAt(this.blockPosition()).getEffectiveDifficulty();
+            if( this.isOnFire() && this.random.nextFloat() < additDifficulty * 0.3F ) {
+                trevor.igniteForSeconds(2 * (int) additDifficulty);
             }
 
+            this.setLastHurtMob(trevor);
             this.callUpgradeFunc(EnumUpgFunctions.ON_ATTACK_SUCCESS, upg -> upg.getUpgrade().onAttackSuccess(this, upg, trevor));
         }
 
@@ -566,13 +567,11 @@ public class EntityClaySoldier
     }
 
     @Override
-    public void setFire(int seconds) {
-        super.setFire(seconds);
-
-        MutableInt modFire = new MutableInt(this.fire);
+    public void igniteForTicks(int numberOfTicks) {
+        super.igniteForTicks(numberOfTicks);
+        MutableInt modFire = new MutableInt(this.getRemainingFireTicks());
         this.callUpgradeFunc(EnumUpgFunctions.ON_SET_FIRE, upg -> upg.getUpgrade().onSetFire(this, upg, modFire));
-
-        this.fire = modFire.getValue();
+        this.setRemainingFireTicks(modFire.intValue());
     }
 
     @Override
@@ -581,28 +580,32 @@ public class EntityClaySoldier
     }
 
     @Override
-    public void onUpdate() {
-        this.removedTasks.forEach(this.tasks::removeTask);
-        this.removedTasks.forEach(this.targetTasks::removeTask);
-        this.removedTasks.clear();
+    public void tick() {
+        if( !this.level().isClientSide() ) {
+            this.removedTasks.forEach(this.goalSelector::removeGoal);
+            this.removedTasks.forEach(this.targetSelector::removeGoal);
+            this.removedTasks.clear();
 
-        if( this.followingEntity != null && !this.followingEntity.isEntityAlive() ) {
-            this.followingEntity = null;
+            if( this.followingEntity != null && !this.followingEntity.isAlive() ) {
+                this.followingEntity = null;
+            }
+            if( this.followingBlock != null && (!this.level().isLoaded(this.followingBlock) || this.level().isEmptyBlock(this.followingBlock)) ) {
+                this.followingBlock = null;
+            }
+
+            this.pathHelper.update();
         }
-        if( this.followingBlock != null && (!this.world.getChunkFromBlockCoords(this.followingBlock).isLoaded() || !this.world.isBlockLoaded(this.followingBlock)
-                                                    || this.world.isAirBlock(this.followingBlock)) )
-        {
-            this.followingBlock = null;
+
+        super.tick();
+
+        if( this.i58O55 == null ) {
+            this.i58O55 = this.i58055();
+            if( this.i58O55 ) {
+                this.refreshDimensions();
+            }
         }
-
-        this.pathHelper.update();
-
-        super.onUpdate();
-
-        if( this.i58O55 == null ) { this.i58O55 = this.i58055(); if( this.i58O55 ) { this.setSize(0.34F, 0.8F); } }
 
         this.updateCape();
-        this.updateArmSwingProgress();
 
         this.callUpgradeFunc(EnumUpgFunctions.ON_TICK, upg -> upg.getUpgrade().onTick(this, upg));
 
@@ -613,7 +616,7 @@ public class EntityClaySoldier
 
             effect.onTick(this, inst);
 
-            if( !this.world.isRemote && inst.getDurationLeft() == 0 ) {
+            if( !this.level().isClientSide() && inst.getDurationLeft() == 0 ) {
                 this.expireEffect(effect);
             }
         });
@@ -623,27 +626,21 @@ public class EntityClaySoldier
     public boolean canBreatheUnderwater() {
         return this.dwBooleans.getBit(DataWatcherBooleans.Soldier.BREATHE_WATER.bit);
     }
-
-    //TODO: fix look vectors
-    @Override
-    public boolean canEntityBeSeen(Entity target) {
-//        Vec3d myVec = new Vec3d(this.posX, this.posY + this.getEyeHeight(), this.posZ);
-//        Vec3d tgVec = new Vec3d(target.posX, target.posY + target.getEyeHeight(), target.posZ);
-//
-//        return !RayTraceFixed.rayTraceSight(this, this.world, myVec, tgVec);
-
-        return super.canEntityBeSeen(target);
-    }
     //endregion
 
     @Override
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        return Boolean.TRUE.equals(this.i58O55) ? BIG_DIMENSIONS : super.getDefaultDimensions(pose);
+    }
+
+    @Override
     public ITeam getSoldierTeam() {
-        return TeamRegistry.INSTANCE.getTeam(this.dataManager.get(TEAM_PARAM));
+        return TeamRegistry.INSTANCE.getTeam(this.entityData.get(TEAM_PARAM));
     }
 
     @Override
     public double getReach() {
-        return 0.5F + (this.hasUpgrade(Upgrades.MH_BONE, EnumUpgradeType.MAIN_HAND) ? 0.2F : 0.0F);
+        return 0.5D + (this.hasUpgrade(Upgrades.MH_BONE, EnumUpgradeType.MAIN_HAND) ? 0.2D : 0.0D);
     }
 
     @Override
@@ -653,167 +650,174 @@ public class EntityClaySoldier
 
     @Override
     public int getTextureType() {
-        return this.dataManager.get(TEXTURE_TYPE_PARAM);
+        return this.entityData.get(TEXTURE_TYPE_PARAM);
     }
 
     @Override
     public int getTextureId() {
-        return this.dataManager.get(TEXTURE_ID_PARAM);
+        return this.entityData.get(TEXTURE_ID_PARAM);
     }
 
     @Override
     public void setNormalTextureId(byte id) {
-        if( id < 0 || id >= this.getSoldierTeam().getNormalTextureIds().length ) {
-            return;
-        }
-
-        this.dataManager.set(TEXTURE_TYPE_PARAM, (byte) 0x00);
-        this.dataManager.set(TEXTURE_ID_PARAM, id);
+        this.setTextureId((byte) 0x00, id, this.getSoldierTeam().getNormalTextureIds());
     }
 
     @Override
     public void setRareTextureId(byte id) {
-        if( id < 0 || id >= this.getSoldierTeam().getRareTextureIds().length ) {
-            return;
-        }
-
-        this.dataManager.set(TEXTURE_TYPE_PARAM, (byte) 0x01);
-        this.dataManager.set(TEXTURE_ID_PARAM, id);
+        this.setTextureId((byte) 0x01, id, this.getSoldierTeam().getRareTextureIds());
     }
 
     @Override
     public void setUniqueTextureId(byte id) {
-        if( id < 0 || id >= this.getSoldierTeam().getNormalTextureIds().length ) {
+        this.setTextureId((byte) 0x02, id, this.getSoldierTeam().getUniqueTextureIds());
+    }
+
+    private void setTextureId(byte type, byte id, int[] textureIds) {
+        if( id < 0 || id >= textureIds.length ) {
             return;
         }
 
-        this.dataManager.set(TEXTURE_TYPE_PARAM, (byte) 0x02);
-        this.dataManager.set(TEXTURE_ID_PARAM, id);
+        this.entityData.set(TEXTURE_TYPE_PARAM, type);
+        this.entityData.set(TEXTURE_ID_PARAM, id);
     }
 
-
     @Override
-    public void writeEntityToNBT(NBTTagCompound compound) {
-        super.writeEntityToNBT(compound);
+    protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
 
-        compound.setString(NBTConstants.E_SOLDIER_TEAM, this.dataManager.get(TEAM_PARAM).toString());
-        compound.setByte(NBTConstants.E_SOLDIER_TEXTYPE, this.dataManager.get(TEXTURE_TYPE_PARAM));
-        compound.setByte(NBTConstants.E_SOLDIER_TEXID, this.dataManager.get(TEXTURE_ID_PARAM));
+        output.store(NBTConstants.E_SOLDIER_TEAM, UUIDUtil.STRING_CODEC, this.entityData.get(TEAM_PARAM));
+        output.putByte(NBTConstants.E_SOLDIER_TEXTYPE, this.entityData.get(TEXTURE_TYPE_PARAM));
+        output.putByte(NBTConstants.E_SOLDIER_TEXID, this.entityData.get(TEXTURE_ID_PARAM));
+        output.store(NBTConstants.E_SOLDIER_DOLL, ItemStack.OPTIONAL_CODEC, this.doll);
 
-        ItemStackUtils.writeStackToTag(this.doll, compound, NBTConstants.E_SOLDIER_DOLL);
-
-        NBTTagList upgrades = new NBTTagList();
+        ValueOutput.ValueOutputList upgrades = output.childrenList(NBTConstants.E_SOLDIER_UPGRADES);
         this.upgradeMap.forEach((upgEntry, upgInst) -> {
-            NBTTagCompound upgNbt = new NBTTagCompound();
-            upgNbt.setString(NBTConstants.N_UPGRADE_ID, MiscUtils.defIfNull(UpgradeRegistry.INSTANCE.getId(upgEntry.upgrade), UuidUtils.EMPTY_UUID).toString());
-            upgNbt.setByte(NBTConstants.N_UPGRADE_TYPE, (byte) upgEntry.type.ordinal());
-            upgNbt.setTag(NBTConstants.N_UPGRADE_NBT, upgInst.getNbtData());
-            ItemStackUtils.writeStackToTag(upgInst.getSavedStack(), upgNbt, NBTConstants.N_UPGRADE_ITEM);
-            upgEntry.upgrade.onSave(this, upgInst, upgNbt);
-            upgrades.appendTag(upgNbt);
-        });
-        compound.setTag(NBTConstants.E_SOLDIER_UPGRADES, upgrades);
+            UUID id = UpgradeRegistry.INSTANCE.getId(upgEntry.upgrade);
+            if( id != null ) {
+                CompoundTag customNbt = new CompoundTag();
+                upgEntry.upgrade.onSave(this, upgInst, customNbt);
 
-        NBTTagList effects = new NBTTagList();
+                ValueOutput upgOutput = upgrades.addChild();
+                upgOutput.store(NBTConstants.N_UPGRADE_ID, UUIDUtil.STRING_CODEC, id);
+                upgOutput.putByte(NBTConstants.N_UPGRADE_TYPE, (byte) upgEntry.type.ordinal());
+                upgOutput.store(NBTConstants.N_UPGRADE_NBT, CompoundTag.CODEC, upgInst.getNbtData());
+                upgOutput.store(NBTConstants.N_UPGRADE_ITEM, ItemStack.OPTIONAL_CODEC, upgInst.getSavedStack());
+                upgOutput.store(NBTConstants.N_CUSTOM_NBT, CompoundTag.CODEC, customNbt);
+            }
+        });
+
+        ValueOutput.ValueOutputList effects = output.childrenList(NBTConstants.E_SOLDIER_EFFECTS);
         this.effectMap.forEach((effect, effInst) -> {
-            NBTTagCompound effNbt = new NBTTagCompound();
-            effNbt.setString(NBTConstants.N_EFFECT_ID, MiscUtils.defIfNull(EffectRegistry.INSTANCE.getId(effect), UuidUtils.EMPTY_UUID).toString());
-            effNbt.setInteger(NBTConstants.N_EFFECT_DURATION, effInst.getDurationLeft());
-            effNbt.setTag(NBTConstants.N_EFFECT_NBT, effInst.getNbtData());
-            effect.onSave(this, effInst, effNbt);
-            effects.appendTag(effNbt);
+            UUID id = EffectRegistry.INSTANCE.getId(effect);
+            if( id != null ) {
+                CompoundTag customNbt = new CompoundTag();
+                effect.onSave(this, effInst, customNbt);
+
+                ValueOutput effOutput = effects.addChild();
+                effOutput.store(NBTConstants.N_EFFECT_ID, UUIDUtil.STRING_CODEC, id);
+                effOutput.putInt(NBTConstants.N_EFFECT_DURATION, effInst.getDurationLeft());
+                effOutput.store(NBTConstants.N_EFFECT_NBT, CompoundTag.CODEC, effInst.getNbtData());
+                effOutput.store(NBTConstants.N_CUSTOM_NBT, CompoundTag.CODEC, customNbt);
+            }
         });
-        compound.setTag(NBTConstants.E_SOLDIER_EFFECTS, effects);
 
-        this.dwBooleans.writeToNbt(compound);
+        this.dwBooleans.writeToNbt(output);
     }
 
     @Override
-    public void readEntityFromNBT(NBTTagCompound compound) {
-        super.readEntityFromNBT(compound);
+    protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
 
-        String teamId = compound.getString(NBTConstants.E_SOLDIER_TEAM);
-        this.dataManager.set(TEAM_PARAM, UuidUtils.isStringUuid(teamId) ? UUID.fromString(teamId) : UuidUtils.EMPTY_UUID);
-        this.dataManager.set(TEXTURE_TYPE_PARAM, compound.getByte(NBTConstants.E_SOLDIER_TEXTYPE));
-        this.dataManager.set(TEXTURE_ID_PARAM, compound.getByte(NBTConstants.E_SOLDIER_TEXID));
+        this.entityData.set(TEAM_PARAM, input.read(NBTConstants.E_SOLDIER_TEAM, UUIDUtil.STRING_CODEC).orElse(UuidUtils.EMPTY_UUID));
+        this.entityData.set(TEXTURE_TYPE_PARAM, input.getByteOr(NBTConstants.E_SOLDIER_TEXTYPE, (byte) 0));
+        this.entityData.set(TEXTURE_ID_PARAM, input.getByteOr(NBTConstants.E_SOLDIER_TEXID, (byte) 0));
+        this.doll = input.read(NBTConstants.E_SOLDIER_DOLL, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
 
-        if( compound.hasKey(NBTConstants.E_SOLDIER_DOLL, Constants.NBT.TAG_COMPOUND) ) {
-            this.doll = new ItemStack(compound.getCompoundTag(NBTConstants.E_SOLDIER_DOLL));
-        }
+        this.upgradeMap.clear();
+        this.upgradeSyncList.clear();
+        this.upgradeFuncMap.values().forEach(Map::clear);
+        this.effectMap.clear();
+        this.effectSyncList.clear();
 
-        NBTTagList upgrades = compound.getTagList(NBTConstants.E_SOLDIER_UPGRADES, Constants.NBT.TAG_COMPOUND);
-        for( int i = 0, max = upgrades.tagCount(); i < max; i++ ) {
-            NBTTagCompound upgNbt = upgrades.getCompoundTagAt(i);
-            String idStr = upgNbt.getString(NBTConstants.N_UPGRADE_ID);
-            byte type = upgNbt.getByte(NBTConstants.N_UPGRADE_TYPE);
-            if( UuidUtils.isStringUuid(idStr) ) {
-                ItemStack upgStack = new ItemStack(upgNbt.getCompoundTag(NBTConstants.N_UPGRADE_ITEM));
-                ISoldierUpgrade upgrade = UpgradeRegistry.INSTANCE.getUpgrade(UUID.fromString(idStr));
-                if( upgrade != null ) {
-                    ISoldierUpgradeInst upgInst = new SoldierUpgrade(upgrade, EnumUpgradeType.VALUES[type], upgStack);
-                    upgInst.setNbtData(upgNbt.getCompoundTag(NBTConstants.N_UPGRADE_NBT));
-                    upgrade.onLoad(this, upgInst, upgNbt);
-                    this.addUpgradeInternal(upgInst);
-                }
+        for( ValueInput upgInput : input.childrenListOrEmpty(NBTConstants.E_SOLDIER_UPGRADES) ) {
+            ISoldierUpgrade upgrade = upgInput.read(NBTConstants.N_UPGRADE_ID, UUIDUtil.STRING_CODEC).map(UpgradeRegistry.INSTANCE::getUpgrade).orElse(null);
+            int type = upgInput.getByteOr(NBTConstants.N_UPGRADE_TYPE, (byte) -1);
+            if( upgrade != null && type >= 0 && type < EnumUpgradeType.VALUES.length ) {
+                ItemStack upgStack = upgInput.read(NBTConstants.N_UPGRADE_ITEM, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+                ISoldierUpgradeInst upgInst = new SoldierUpgrade(upgrade, EnumUpgradeType.VALUES[type], upgStack);
+                upgInst.setNbtData(upgInput.read(NBTConstants.N_UPGRADE_NBT, CompoundTag.CODEC).orElseGet(CompoundTag::new));
+                upgrade.onLoad(this, upgInst, upgInput.read(NBTConstants.N_CUSTOM_NBT, CompoundTag.CODEC).orElseGet(CompoundTag::new));
+                this.addUpgradeInternal(upgInst);
             }
         }
 
-        NBTTagList effects = compound.getTagList(NBTConstants.E_SOLDIER_EFFECTS, Constants.NBT.TAG_COMPOUND);
-        for( int i = 0, max = effects.tagCount(); i < max; i++ ) {
-            NBTTagCompound effectNbt = effects.getCompoundTagAt(i);
-            String idStr = effectNbt.getString(NBTConstants.N_EFFECT_ID);
-            if( UuidUtils.isStringUuid(idStr) ) {
-                ISoldierEffect effect = EffectRegistry.INSTANCE.getEffect(UUID.fromString(idStr));
-                if( effect != null ) {
-                    ISoldierEffectInst effInst = new SoldierEffect(effect, effectNbt.getInteger(NBTConstants.N_EFFECT_DURATION));
-                    effInst.setNbtData(effectNbt.getCompoundTag(NBTConstants.N_EFFECT_NBT));
-                    effect.onLoad(this, effInst, effectNbt);
-                    this.addEffectInternal(effInst);
-                }
+        for( ValueInput effInput : input.childrenListOrEmpty(NBTConstants.E_SOLDIER_EFFECTS) ) {
+            ISoldierEffect effect = effInput.read(NBTConstants.N_EFFECT_ID, UUIDUtil.STRING_CODEC).map(EffectRegistry.INSTANCE::getEffect).orElse(null);
+            if( effect != null ) {
+                ISoldierEffectInst effInst = new SoldierEffect(effect, effInput.getIntOr(NBTConstants.N_EFFECT_DURATION, 0));
+                effInst.setNbtData(effInput.read(NBTConstants.N_EFFECT_NBT, CompoundTag.CODEC).orElseGet(CompoundTag::new));
+                effect.onLoad(this, effInst, effInput.read(NBTConstants.N_CUSTOM_NBT, CompoundTag.CODEC).orElseGet(CompoundTag::new));
+                this.addEffectInternal(effInst);
             }
         }
 
-        this.dwBooleans.readFromNbt(compound);
+        this.dwBooleans.readFromNbt(input);
+    }
+
+    /** Sends all upgrades and effects of this soldier to the player who starts seeing it. */
+    @Override
+    public void startSeenByPlayer(ServerPlayer player) {
+        super.startSeenByPlayer(player);
+
+        if( !this.upgradeSyncList.isEmpty() ) {
+            PacketManager.sendToPlayer(PacketSyncUpgrades.create(this, true, this.upgradeSyncList), player);
+        }
+        if( !this.effectSyncList.isEmpty() ) {
+            PacketManager.sendToPlayer(PacketSyncEffects.create(this, true, this.effectSyncList), player);
+        }
     }
 
     @Override
-    public boolean attackEntityFrom(DamageSource source, float damage) {
-        Entity srcEntity = source.getTrueSource();
-
+    public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+        Entity srcEntity = source.getEntity();
         MutableFloat dmgMutable = new MutableFloat(damage);
         this.callUpgradeFunc(EnumUpgFunctions.ON_DAMAGED, inst -> inst.getUpgrade().onDamaged(this, inst, srcEntity, source, dmgMutable));
         damage = dmgMutable.floatValue();
 
-        if( !(srcEntity instanceof EntityPlayer) && !Objects.equals(source, IDisruptable.DISRUPT_DAMAGE) ) {
-            if( this.getRidingEntity() != null && MiscUtils.RNG.randomInt(4) == 0 ) {
-                this.getRidingEntity().attackEntityFrom(source, damage);
+        if( !(srcEntity instanceof Player) && !IDisruptable.isDisruptDamage(source) ) {
+            Entity mount = this.getVehicle();
+            if( mount != null && MiscUtils.RNG.randomInt(4) == 0 ) {
+                mount.hurtServer(level, source, damage);
                 return false;
             }
 
-            if( this.i58O55 != null && this.i58O55 ) { damage /= 3.0F; }
+            if( Boolean.TRUE.equals(this.i58O55) ) {
+                damage /= 3.0F;
+            }
 
-            if( source == DamageSource.FALL ) {
+            if( source.is(DamageTypes.FALL) ) {
                 damage *= 4.0F;
             }
         } else {
             damage = Float.MAX_VALUE;
         }
 
-        if( super.attackEntityFrom(source, damage) ) {
-            if( Objects.equals(srcEntity, this.getAttackTarget()) ) {
-                this.getNavigator().clearPath();
+        if( super.hurtServer(level, source, damage) ) {
+            if( Objects.equals(srcEntity, this.getTarget()) ) {
+                this.getNavigation().stop();
             }
 
-            if( srcEntity instanceof EntityLivingBase ) {
-                SoldierTargetEnemyEvent evt = new SoldierTargetEnemyEvent(this, (EntityLivingBase) srcEntity, false);
-                if( !ClaySoldiersMod.EVENT_BUS.post(evt) && evt.getResult() != Event.Result.DENY ) {
-                    this.setAttackTarget((EntityLivingBase) srcEntity);
+            if( srcEntity instanceof LivingEntity livingSrc ) {
+                SoldierTargetEnemyEvent evt = new SoldierTargetEnemyEvent(this, livingSrc, false);
+                SoldierTargetEnemyEvent.EVENT.invoker().onTargetingEnemy(evt);
+                if( evt.getResult() != TriState.FALSE ) {
+                    this.setTarget(livingSrc);
                 }
             }
 
             final float fnlDamage = damage;
             this.callUpgradeFunc(EnumUpgFunctions.ON_DAMAGED_SUCCESS, inst -> inst.getUpgrade().onDamagedSuccess(this, inst, srcEntity, source, fnlDamage));
-
             return true;
         }
 
@@ -821,23 +825,22 @@ public class EntityClaySoldier
     }
 
     @Override
-    public void setAttackTarget(@Nullable EntityLivingBase entitylivingbaseIn) {
-        super.setAttackTarget(entitylivingbaseIn);
+    public void setTarget(@Nullable LivingEntity target) {
+        super.setTarget(target);
         this.followingEntity = null;
         this.followingBlock = null;
     }
 
     @Override
-    public void onDeath(DamageSource damageSource) {
-        super.onDeath(damageSource);
+    public void die(DamageSource damageSource) {
+        super.die(damageSource);
 
-        if( !this.world.isRemote ) {
+        if( this.level() instanceof ServerLevel serverLevel ) {
             NonNullList<ItemStack> drops = NonNullList.create();
 
             if( ItemStackUtils.isValid(this.doll) ) {
-                if( damageSource.isFireDamage() ) {
-                    ItemStack brickDoll = new ItemStack(ItemRegistry.DOLL_BRICK_SOLDIER, 1);
-                    drops.add(brickDoll);
+                if( damageSource.is(DamageTypeTags.IS_FIRE) ) {
+                    drops.add(new ItemStack(ItemRegistry.DOLL_BRICK_SOLDIER));
                 } else {
                     drops.add(this.doll);
                 }
@@ -845,72 +848,77 @@ public class EntityClaySoldier
 
             this.callUpgradeFunc(EnumUpgFunctions.ON_DEATH, inst -> inst.getUpgrade().onDeath(this, inst, damageSource, drops));
 
-            SoldierDeathEvent event = new SoldierDeathEvent(this, damageSource, drops);
-            ClaySoldiersMod.EVENT_BUS.post(event);
+            SoldierDeathEvent.EVENT.invoker().onSoldierDeath(new SoldierDeathEvent(this, damageSource, drops));
 
-            EntityHelper.dropItems(this, drops);
+            EntityHelper.dropItems(serverLevel, this, drops);
         } else {
-            ClaySoldiersMod.proxy.spawnParticle(EnumParticle.TEAM_BREAK, this.world.provider.getDimension(), this.posX, this.posY + this.getEyeHeight(), this.posZ,
-                                                this.getSoldierTeam().getId());
+            ClaySoldiersMod.proxy.spawnParticle(EnumParticle.ITEM_BREAK, this.level(), this.getX(), this.getEyeY(), this.getZ(), this.getTeamStack());
         }
     }
 
-    @Override
-    public void knockBack(Entity entityIn, float strength, double xRatio, double zRatio) {
-        strength *= 1.0D - this.getEntityAttribute(CsmMobAttributes.KB_RESISTANCE).getAttributeValue();
+    private ItemStack getTeamStack() {
+        return TeamRegistry.INSTANCE.getNewTeamStack(1, this.getSoldierTeam());
+    }
 
-        super.knockBack(entityIn, strength, xRatio, zRatio);
+    @Override
+    public ItemStack getPickResult() {
+        return this.getTeamStack();
+    }
+
+    @Override
+    public void knockback(double power, double xd, double zd, DamageSource source, float damage, boolean comesFromEffect) {
+        super.knockback(power * (1.0D - this.getAttributeValue(CsmMobAttributes.KB_RESISTANCE)), xd, zd, source, damage, comesFromEffect);
     }
 
     @Override
     protected SoundEvent getHurtSound(DamageSource src) {
-        return SoundEvents.BLOCK_GRAVEL_BREAK;//return ModConfig.useOldHurtSound ? "claysoldiers:mob.soldier.hurt" : "dig.gravel";
+        return CsmSounds.GRAVEL_BREAK;
     }
 
-    @Nullable
     @Override
     protected SoundEvent getDeathSound() {
-        return SoundEvents.BLOCK_GRAVEL_STEP;
-    }
-
-
-    @Override
-    protected void onDeathUpdate() {
-        this.setDead();
+        return CsmSounds.GRAVEL_STEP;
     }
 
     @Override
-    protected boolean canDespawn() {
+    protected void tickDeath() {
+        if( !this.level().isClientSide() && !this.isRemoved() ) {
+            this.remove(RemovalReason.KILLED);
+        }
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double distSqr) {
         return false;
     }
 
     @Override
-    @SideOnly(Side.CLIENT)
-    public boolean isInRangeToRenderDist(double distance) {
-        double bbEdgeLength = this.getEntityBoundingBox().getAverageEdgeLength();
-
-        if( Double.isNaN(bbEdgeLength) ) {
-            bbEdgeLength = 1.0D;
-        }
-
-        bbEdgeLength = bbEdgeLength * 320.0D;
-
+    public boolean shouldRenderAtSqrDistance(double distance) {
+        double bbEdgeLength = this.getBoundingBox().getSize() * 320.0D;
         return distance < bbEdgeLength * bbEdgeLength;
     }
 
+    /** Soldiers can walk through shallow water as if it wasn't there. */
     @Override
     public boolean isInWater() {
-        return super.isInWater() && this.isInsideOfMaterial(Material.WATER);
+        return super.isInWater() && this.isEyeInFluid(FluidTags.WATER);
     }
 
     @Override
-    public double getYOffset() {
-        return 0.01F;
+    public boolean isInLiquid() {
+        return this.isInWater() || this.isInLava();
+    }
+
+    @Override
+    public Vec3 getVehicleAttachmentPoint(Entity vehicle) {
+        return new Vec3(0.0D, -0.01D, 0.0D);
     }
 
     @Override
     public void disrupt() {
-        this.attackEntityFrom(IDisruptable.DISRUPT_DAMAGE, Float.MAX_VALUE);
+        if( this.level() instanceof ServerLevel serverLevel ) {
+            this.hurtServer(serverLevel, IDisruptable.disruptDamage(serverLevel), Float.MAX_VALUE);
+        }
     }
 
     @Override
@@ -919,35 +927,13 @@ public class EntityClaySoldier
     }
 
     @Override
-    public void writeSpawnData(ByteBuf buffer) {
-        PacketSyncUpgrades pktu = new PacketSyncUpgrades(this, true, this.upgradeSyncList.stream().map(entry -> new UpgradeEntry(entry.getUpgrade(), entry.getUpgradeType())).toArray(UpgradeEntry[]::new));
-        pktu.toBytes(buffer);
-
-        PacketSyncEffects pkte = new PacketSyncEffects(this, true, this.effectSyncList.toArray(new ISoldierEffectInst[0]));
-        pkte.toBytes(buffer);
-    }
-
-    @Override
-    public void readSpawnData(ByteBuf buffer) {
-        if( this.world.isRemote ) { // just making sure this gets called on the client...
-            PacketSyncUpgrades pktu = new PacketSyncUpgrades();
-            pktu.fromBytes(buffer);
-            pktu.applyUpgrades(this);
-
-            PacketSyncEffects pkte = new PacketSyncEffects();
-            pkte.fromBytes(buffer);
-            pkte.applyEffects(this);
-        }
-    }
-
-    @Override
-    public boolean isEnemyValid(EntityLivingBase entity) {
-        if( entity != null && entity != this && entity.isEntityAlive() && this.canEntityBeSeen(entity) ) {
+    public boolean isEnemyValid(@Nullable LivingEntity entity) {
+        if( entity != null && entity != this && entity.isAlive() && this.hasLineOfSight(entity) ) {
             SoldierTargetEnemyEvent evt = new SoldierTargetEnemyEvent(this, entity, true);
-            if( !ClaySoldiersMod.EVENT_BUS.post(evt) ) {
-                return evt.getResult() == Event.Result.ALLOW || (evt.getResult() != Event.Result.DENY && entity instanceof EntityClaySoldier
-                                                                         && ((EntityClaySoldier)entity).getSoldierTeam() != this.getSoldierTeam());
-            }
+            SoldierTargetEnemyEvent.EVENT.invoker().onTargetingEnemy(evt);
+
+            return evt.getResult() == TriState.TRUE
+                   || (evt.getResult() != TriState.FALSE && entity instanceof EntityClaySoldier soldier && soldier.getSoldierTeam() != this.getSoldierTeam());
         }
 
         return false;
@@ -970,58 +956,36 @@ public class EntityClaySoldier
 
     @Override
     public List<ISoldierUpgradeInst> getUpgradeInstanceList() {
-        return this.upgradeMap.entrySet().stream().map(Map.Entry::getValue).collect(Collectors.toList());
+        return new ArrayList<>(this.upgradeMap.values());
     }
 
     private void updateCape() {
         this.prevChasingPosX = this.chasingPosX;
         this.prevChasingPosY = this.chasingPosY;
         this.prevChasingPosZ = this.chasingPosZ;
-        double dX = this.posX - this.chasingPosX;
-        double dY = this.posY - this.chasingPosY;
-        double dZ = this.posZ - this.chasingPosZ;
+        double dX = this.getX() - this.chasingPosX;
+        double dY = this.getY() - this.chasingPosY;
+        double dZ = this.getZ() - this.chasingPosZ;
 
-        if( dX > 10.0D ) {
-            this.chasingPosX = this.posX;
-            this.prevChasingPosX = this.chasingPosX;
+        if( Math.abs(dX) > 10.0D ) {
+            this.prevChasingPosX = this.chasingPosX = this.getX();
         }
 
-        if( dZ > 10.0D ) {
-            this.chasingPosZ = this.posZ;
-            this.prevChasingPosZ = this.chasingPosZ;
+        if( Math.abs(dY) > 10.0D ) {
+            this.prevChasingPosY = this.chasingPosY = this.getY();
         }
 
-        if( dY > 10.0D ) {
-            this.chasingPosY = this.posY;
-            this.prevChasingPosY = this.chasingPosY;
-        }
-
-        if( dX < -10.0D ) {
-            this.chasingPosX = this.posX;
-            this.prevChasingPosX = this.chasingPosX;
-        }
-
-        if( dZ < -10.0D ) {
-            this.chasingPosZ = this.posZ;
-            this.prevChasingPosZ = this.chasingPosZ;
-        }
-
-        if( dY < -10.0D ) {
-            this.chasingPosY = this.posY;
-            this.prevChasingPosY = this.chasingPosY;
+        if( Math.abs(dZ) > 10.0D ) {
+            this.prevChasingPosZ = this.chasingPosZ = this.getZ();
         }
 
         this.chasingPosX += dX * 0.25D;
-        this.chasingPosZ += dZ * 0.25D;
         this.chasingPosY += dY * 0.25D;
+        this.chasingPosZ += dZ * 0.25D;
     }
 
     public boolean i58055() {
-        try {
-            return MiscUtils.defIfNull(this.getCustomNameTag(), "").contains(new String(new byte[] {0x5B, 0x49, 0x35, 0x38, 0x4F, 0x35, 0x35, 0x5D}, 0, 8, "ASCII"));
-        } catch( UnsupportedEncodingException ignored ) { }
-
-        return false;
+        Component name = this.getCustomName();
+        return name != null && name.getString().contains(new String(new byte[] {0x5B, 0x49, 0x35, 0x38, 0x4F, 0x35, 0x35, 0x5D}, StandardCharsets.US_ASCII));
     }
-
 }

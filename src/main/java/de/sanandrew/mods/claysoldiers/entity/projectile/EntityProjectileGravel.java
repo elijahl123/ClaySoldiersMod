@@ -6,21 +6,24 @@
    *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.entity.projectile;
 
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import net.minecraft.entity.Entity;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.util.SoundEvent;
-import net.minecraft.world.World;
+import de.sanandrew.mods.claysoldiers.entity.EntityRegistry;
+import de.sanandrew.mods.claysoldiers.util.CsmSounds;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
+
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.Level;
 
 public class EntityProjectileGravel
         extends EntityClayProjectile
 {
-    public EntityProjectileGravel(World world) {
-        super(world);
+    public EntityProjectileGravel(EntityType<? extends EntityProjectileGravel> entityType, Level level) {
+        super(entityType, level);
     }
 
-    public EntityProjectileGravel(World world, Entity shooter, Entity target) {
-        super(world, shooter, target);
+    public EntityProjectileGravel(Level level, Entity shooter, Entity target) {
+        super(EntityRegistry.PROJECTILE_GRAVEL, level, shooter, target);
     }
 
     @Override
@@ -45,7 +48,7 @@ public class EntityProjectileGravel
 
     @Override
     public SoundEvent getRicochetSound() {
-        return SoundEvents.BLOCK_GRAVEL_BREAK;
+        return CsmSounds.GRAVEL_BREAK;
     }
 
     @Override

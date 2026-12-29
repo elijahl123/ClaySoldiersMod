@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "claysoldiers:doll_pegasus",
+  "key": {
+    "F": "#c:feathers",
+    "S": "minecraft:soul_sand"
+  },
+  "pattern": [
+    " F ",
+    "SSS",
+    "S S"
+  ],
+  "result": {
+    "id": "claysoldiers:doll_pegasus",
+    "count": 2,
+    "components": {
+      "claysoldiers:pegasus_type": "soulsand"
+    }
+  }
+}

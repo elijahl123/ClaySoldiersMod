@@ -7,10 +7,10 @@
 package de.sanandrew.mods.claysoldiers.registry.upgrade.hand;
 
 import de.sanandrew.mods.claysoldiers.api.CsmConstants;
-import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgFunctions;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgradeType;
+import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgradeInst;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgradeThrowable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.UpgradeFunctions;
@@ -20,19 +20,18 @@ import de.sanandrew.mods.claysoldiers.entity.projectile.EntityProjectileFirechar
 import de.sanandrew.mods.claysoldiers.entity.projectile.EntityProjectileGravel;
 import de.sanandrew.mods.claysoldiers.entity.projectile.EntityProjectileSnow;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.Upgrades;
-import de.sanandrew.mods.sanlib.lib.util.ItemStackUtils;
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import net.minecraft.entity.Entity;
-import net.minecraft.init.Blocks;
-import net.minecraft.init.Items;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.NonNullList;
-import net.minecraft.world.World;
-import org.apache.commons.lang3.mutable.MutableFloat;
+import de.sanandrew.mods.claysoldiers.util.ItemStackUtils;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
 
-import javax.annotation.Nonnull;
+import net.minecraft.core.NonNullList;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import org.apache.commons.lang3.mutable.MutableFloat;
 
 @UpgradeFunctions({EnumUpgFunctions.ON_ATTACK, EnumUpgFunctions.ON_ATTACK_SUCCESS, EnumUpgFunctions.ON_DEATH})
 public abstract class UpgradeThrowable
@@ -43,7 +42,6 @@ public abstract class UpgradeThrowable
         return CsmConstants.ID;
     }
 
-    @Nonnull
     @Override
     public EnumUpgradeType getType(IHandedUpgradeable checker) {
         return EnumUpgradeType.OFF_HAND;
@@ -56,30 +54,30 @@ public abstract class UpgradeThrowable
 
     @Override
     public void onAdded(ISoldier<?> soldier, ItemStack stack, ISoldierUpgradeInst upgradeInst) {
-        if( !soldier.getEntity().world.isRemote ) {
-            upgradeInst.getNbtData().setShort("uses", this.getMaxUses(stack));
-            soldier.getEntity().playSound(SoundEvents.ENTITY_ITEM_PICKUP, 0.2F, ((MiscUtils.RNG.randomFloat() - MiscUtils.RNG.randomFloat()) * 0.7F + 1.0F) * 2.0F);
+        if( !soldier.getEntity().level().isClientSide() ) {
+            upgradeInst.getNbtData().putShort("uses", this.getMaxUses(stack));
+            soldier.getEntity().playSound(SoundEvents.ITEM_PICKUP, 0.2F, MiscUtils.randomPitch());
             stack.shrink(1);
         }
     }
 
     @Override
     public void onAttack(ISoldier<?> soldier, ISoldierUpgradeInst upgradeInst, Entity target, DamageSource dmgSource, MutableFloat damage) {
-        if( !soldier.getEntity().world.isRemote ) {
-            short uses = (short) (upgradeInst.getNbtData().getShort("uses") - 1);
+        if( !soldier.getEntity().level().isClientSide() ) {
+            short uses = (short) (upgradeInst.getNbtData().getShortOr("uses", (short) 0) - 1);
 
             if( uses < 1 ) {
                 soldier.destroyUpgrade(upgradeInst.getUpgrade(), upgradeInst.getUpgradeType(), false);
-                soldier.getEntity().playSound(SoundEvents.ENTITY_ITEM_BREAK, 0.8F, 0.8F + MiscUtils.RNG.randomFloat() * 0.4F);
+                soldier.getEntity().playSound(SoundEvents.ITEM_BREAK, 0.8F, 0.8F + MiscUtils.RNG.randomFloat() * 0.4F);
             } else {
-                upgradeInst.getNbtData().setShort("uses", uses);
+                upgradeInst.getNbtData().putShort("uses", uses);
             }
         }
     }
 
     @Override
     public void onDeath(ISoldier<?> soldier, ISoldierUpgradeInst upgradeInst, DamageSource dmgSource, NonNullList<ItemStack> drops) {
-        if( upgradeInst.getNbtData().getShort("uses") >= this.getMaxUses(upgradeInst.getSavedStack()) ) {
+        if( upgradeInst.getNbtData().getShortOr("uses", (short) 0) >= this.getMaxUses(upgradeInst.getSavedStack()) ) {
             drops.add(upgradeInst.getSavedStack());
         }
     }
@@ -93,24 +91,22 @@ public abstract class UpgradeThrowable
     }
 
     @Override
-    @Nonnull
-    public abstract ItemStack[] getStacks();
+    public abstract Item[] getItems();
 
     protected abstract short getMaxUses(ItemStack savedStack);
 
     public static class Gravel
             extends UpgradeThrowable
     {
-        private static final ItemStack[] ITEMS = { new ItemStack(Blocks.GRAVEL, 1) };
+        private static final Item[] ITEMS = { Items.GRAVEL };
 
         @Override
         public String getShortName() {
             return "gravel";
         }
 
-        @Nonnull
         @Override
-        public ItemStack[] getStacks() {
+        public Item[] getItems() {
             return ITEMS;
         }
 
@@ -119,9 +115,8 @@ public abstract class UpgradeThrowable
             return 15;
         }
 
-        @Nonnull
         @Override
-        public Entity createProjectile(World world, Entity shooter, Entity target) {
+        public Entity createProjectile(Level world, Entity shooter, Entity target) {
             return setHoming(shooter, new EntityProjectileGravel(world, shooter, target));
         }
     }
@@ -129,30 +124,28 @@ public abstract class UpgradeThrowable
     public static class Snow
             extends UpgradeThrowable
     {
-        private static final ItemStack[] ITEMS = { new ItemStack(Blocks.SNOW, 1), new ItemStack(Blocks.SNOW_LAYER), new ItemStack(Items.SNOWBALL) };
+        private static final Item[] ITEMS = { Items.SNOW_BLOCK, Items.SNOW, Items.SNOWBALL };
 
         @Override
         public String getShortName() {
             return "snow";
         }
 
-        @Nonnull
         @Override
-        public ItemStack[] getStacks() {
+        public Item[] getItems() {
             return ITEMS;
         }
 
         @Override
         protected short getMaxUses(ItemStack savedStack) {
             return (short) (ItemStackUtils.isItem(savedStack, Items.SNOWBALL) ? 5
-                            : ItemStackUtils.isBlock(savedStack, Blocks.SNOW_LAYER) ? 10
-                            : ItemStackUtils.isBlock(savedStack, Blocks.SNOW) ? 20
+                            : ItemStackUtils.isItem(savedStack, Items.SNOW) ? 10
+                            : ItemStackUtils.isItem(savedStack, Items.SNOW_BLOCK) ? 20
                             : 0);
         }
 
-        @Nonnull
         @Override
-        public Entity createProjectile(World world, Entity shooter, Entity target) {
+        public Entity createProjectile(Level world, Entity shooter, Entity target) {
             return setHoming(shooter, new EntityProjectileSnow(world, shooter, target));
         }
     }
@@ -160,16 +153,15 @@ public abstract class UpgradeThrowable
     public static class Firecharge
             extends UpgradeThrowable
     {
-        private static final ItemStack[] ITEMS = { new ItemStack(Items.FIRE_CHARGE) };
+        private static final Item[] ITEMS = { Items.FIRE_CHARGE };
 
         @Override
         public String getShortName() {
             return "firecharge";
         }
 
-        @Nonnull
         @Override
-        public ItemStack[] getStacks() {
+        public Item[] getItems() {
             return ITEMS;
         }
 
@@ -178,9 +170,8 @@ public abstract class UpgradeThrowable
             return 15;
         }
 
-        @Nonnull
         @Override
-        public Entity createProjectile(World world, Entity shooter, Entity target) {
+        public Entity createProjectile(Level world, Entity shooter, Entity target) {
             return setHoming(shooter, new EntityProjectileFirecharge(world, shooter, target));
         }
     }
@@ -188,27 +179,25 @@ public abstract class UpgradeThrowable
     public static class Emerald
             extends UpgradeThrowable
     {
-        private static final ItemStack[] ITEMS = { new ItemStack(Items.EMERALD), new ItemStack(Blocks.EMERALD_BLOCK) };
+        private static final Item[] ITEMS = { Items.EMERALD, Items.EMERALD_BLOCK };
 
         @Override
         public String getShortName() {
             return "emerald";
         }
 
-        @Nonnull
         @Override
-        public ItemStack[] getStacks() {
+        public Item[] getItems() {
             return ITEMS;
         }
 
         @Override
         protected short getMaxUses(ItemStack savedStack) {
-            return (short) (ItemStackUtils.isBlock(savedStack, Blocks.EMERALD_BLOCK) ? 45 : 5);
+            return (short) (ItemStackUtils.isItem(savedStack, Items.EMERALD_BLOCK) ? 45 : 5);
         }
 
-        @Nonnull
         @Override
-        public Entity createProjectile(World world, Entity shooter, Entity target) {
+        public Entity createProjectile(Level world, Entity shooter, Entity target) {
             return setHoming(shooter, new EntityProjectileEmerald(world, shooter, target));
         }
     }

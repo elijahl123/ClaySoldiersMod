@@ -1,0 +1,27 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "claysoldiers:config",
+      "option": "resource_soldier"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "claysoldiers:doll_soldier",
+  "key": {
+    "D": "claysoldiers:doll_soldier",
+    "X": "minecraft:redstone"
+  },
+  "pattern": [
+    " D ",
+    "DXD",
+    " D "
+  ],
+  "result": {
+    "id": "claysoldiers:doll_soldier",
+    "count": 4,
+    "components": {
+      "claysoldiers:team": "0ff36671-62a0-4c41-9567-16a8071fd4af"
+    }
+  }
+}

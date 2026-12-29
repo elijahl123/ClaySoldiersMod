@@ -6,25 +6,21 @@
    *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.entity.ai;
 
-import de.sanandrew.mods.claysoldiers.api.CsmConstants;
-import de.sanandrew.mods.claysoldiers.api.attribute.AttributeHelper;
 import de.sanandrew.mods.claysoldiers.api.entity.ITargetingEntity;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgradeType;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgradeThrowable;
-import de.sanandrew.mods.claysoldiers.entity.EntityHelper;
 import de.sanandrew.mods.claysoldiers.entity.soldier.EntityClaySoldier;
 import de.sanandrew.mods.claysoldiers.registry.effect.EffectBackWalk;
 import de.sanandrew.mods.claysoldiers.registry.effect.Effects;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.Upgrades;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityCreature;
-import net.minecraft.entity.ai.attributes.AttributeModifier;
-import net.minecraft.util.EnumHand;
 
-import java.util.UUID;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.PathfinderMob;
 
 public abstract class EntityAIFollowEnemy
-        extends EntityAIFollowTarget<EntityCreature>
+        extends EntityAIFollowTarget<PathfinderMob>
 {
     protected int attackTick;
     protected ITargetingEntity<?> taskOwner;
@@ -32,7 +28,7 @@ public abstract class EntityAIFollowEnemy
     public EntityAIFollowEnemy(ITargetingEntity<?> targetingEntity, double speedIn) {
         super(targetingEntity.getEntity(), speedIn);
         this.taskOwner = targetingEntity;
-        this.setMutexBits(MutexBits.MOTION | MutexBits.LOOK_MOVEMENT);
+        this.setMovementFlags();
     }
 
     @Override
@@ -43,17 +39,17 @@ public abstract class EntityAIFollowEnemy
 
     @Override
     boolean isTargetValid() {
-        return this.taskOwner.isEnemyValid(super.taskOwner.getAttackTarget());
+        return this.taskOwner.isEnemyValid(super.taskOwner.getTarget());
     }
 
     @Override
     Entity getTarget() {
-        return super.taskOwner.getAttackTarget();
+        return super.taskOwner.getTarget();
     }
 
     @Override
     void clearTarget() {
-        super.taskOwner.setAttackTarget(null);
+        super.taskOwner.setTarget(null);
     }
 
     protected abstract void checkAndPerformAttack(Entity entity, double dist);
@@ -69,8 +65,8 @@ public abstract class EntityAIFollowEnemy
         protected void checkAndPerformAttack(Entity entity, double dist) {
             if( dist <= this.getAttackReachSqr() && this.attackTick <= 0 ) {
                 this.attackTick = 20;
-                this.taskOwner.getEntity().swingArm(EnumHand.MAIN_HAND);
-                this.taskOwner.getEntity().attackEntityAsMob(entity);
+                this.taskOwner.getEntity().swingForAttack(InteractionHand.MAIN_HAND);
+                this.taskOwner.getEntity().doHurtTarget((ServerLevel) entity.level(), entity);
             }
         }
 
@@ -99,11 +95,11 @@ public abstract class EntityAIFollowEnemy
 
                 if( this.attackTick <= 0 ) {
                     this.attackTick = 20;
-                    this.taskOwner.getEntity().swingArm(EnumHand.OFF_HAND);
+                    this.taskOwner.getEntity().swingForAttack(InteractionHand.OFF_HAND);
                     this.soldier.getUpgradeInstanceList().stream().filter(inst -> inst.getUpgrade() instanceof ISoldierUpgradeThrowable).findFirst()
                                  .ifPresent(inst -> {
                                      ISoldierUpgradeThrowable upgThrowable = (ISoldierUpgradeThrowable) inst.getUpgrade();
-                                     this.soldier.world.spawnEntity(upgThrowable.createProjectile(this.soldier.world, this.soldier, entity));
+                                     this.soldier.level().addFreshEntity(upgThrowable.createProjectile(this.soldier.level(), this.soldier, entity));
                                      inst.getUpgrade().onAttack(this.soldier, inst, entity, null, null);
                                  });
                 }
@@ -115,8 +111,8 @@ public abstract class EntityAIFollowEnemy
         }
 
         @Override
-        public boolean shouldExecute() {
-            return super.shouldExecute() && this.soldier.getUpgradeInstanceList().stream().anyMatch(inst -> inst.getUpgrade() instanceof ISoldierUpgradeThrowable);
+        public boolean canUse() {
+            return super.canUse() && this.soldier.getUpgradeInstanceList().stream().anyMatch(inst -> inst.getUpgrade() instanceof ISoldierUpgradeThrowable);
         }
 
         protected double getAttackReachSqr() {

@@ -1,0 +1,30 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "claysoldiers:config",
+      "option": "resource_soldier"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "claysoldiers:doll_soldier",
+  "key": {
+    "D": "claysoldiers:doll_soldier",
+    "X": [
+      "minecraft:potato",
+      "minecraft:poisonous_potato"
+    ]
+  },
+  "pattern": [
+    " D ",
+    "DXD",
+    " D "
+  ],
+  "result": {
+    "id": "claysoldiers:doll_soldier",
+    "count": 4,
+    "components": {
+      "claysoldiers:team": "c52fd8fb-ad68-4f8f-8bbd-ea9d399a735c"
+    }
+  }
+}

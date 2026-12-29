@@ -7,30 +7,30 @@
 package de.sanandrew.mods.claysoldiers.registry.upgrade.misc;
 
 import de.sanandrew.mods.claysoldiers.api.CsmConstants;
-import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgFunctions;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgradeType;
+import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgrade;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgradeInst;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.UpgradeFunctions;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.Upgrades;
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import net.minecraft.block.material.Material;
-import net.minecraft.init.Blocks;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.NonNullList;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
 
-import javax.annotation.Nonnull;
+import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 
 @UpgradeFunctions({EnumUpgFunctions.ON_DEATH, EnumUpgFunctions.ON_TICK})
 public class UpgradeLilyPad
         implements ISoldierUpgrade
 {
-    private static final ItemStack[] UPG_ITEMS = { new ItemStack(Blocks.WATERLILY, 1) };
+    private static final Item[] UPG_ITEMS = { Items.LILY_PAD };
 
     @Override
     public String getModId() {
@@ -43,12 +43,10 @@ public class UpgradeLilyPad
     }
 
     @Override
-    @Nonnull
-    public ItemStack[] getStacks() {
+    public Item[] getItems() {
         return UPG_ITEMS;
     }
 
-    @Nonnull
     @Override
     public EnumUpgradeType getType(IHandedUpgradeable checker) {
         return EnumUpgradeType.MISC;
@@ -61,16 +59,16 @@ public class UpgradeLilyPad
 
     @Override
     public void onAdded(ISoldier<?> soldier, ItemStack stack, ISoldierUpgradeInst upgradeInst) {
-        if( !soldier.getEntity().world.isRemote ) {
-            soldier.getEntity().playSound(SoundEvents.ENTITY_ITEM_PICKUP, 0.2F, ((MiscUtils.RNG.randomFloat() - MiscUtils.RNG.randomFloat()) * 0.7F + 1.0F) * 2.0F);
+        if( !soldier.getEntity().level().isClientSide() ) {
+            soldier.getEntity().playSound(SoundEvents.ITEM_PICKUP, 0.2F, MiscUtils.randomPitch());
             soldier.setBreathableUnderwater(true);
             stack.shrink(1);
         }
     }
 
     @Override
-    public void onLoad(ISoldier<?> soldier, ISoldierUpgradeInst upgradeInst, NBTTagCompound nbt) {
-        if( !soldier.getEntity().world.isRemote ) {
+    public void onLoad(ISoldier<?> soldier, ISoldierUpgradeInst upgradeInst, CompoundTag nbt) {
+        if( !soldier.getEntity().level().isClientSide() ) {
             soldier.setBreathableUnderwater(true);
         }
     }
@@ -82,8 +80,9 @@ public class UpgradeLilyPad
 
     @Override
     public void onTick(ISoldier<?> soldier, ISoldierUpgradeInst upgradeInst) {
-        if( soldier.getEntity().isInsideOfMaterial(Material.WATER) && !soldier.hasUpgrade(Upgrades.CR_IRONINGOT, EnumUpgradeType.CORE) ) {
-            soldier.getEntity().motionY = Math.min(soldier.getEntity().motionY + 0.025D, 0.4D);
+        if( soldier.getEntity().isUnderWater() && !soldier.hasUpgrade(Upgrades.CR_IRONINGOT, EnumUpgradeType.CORE) ) {
+            Vec3 motion = soldier.getEntity().getDeltaMovement();
+            soldier.getEntity().setDeltaMovement(motion.x, Math.min(motion.y + 0.025D, 0.4D), motion.z);
         }
     }
 }

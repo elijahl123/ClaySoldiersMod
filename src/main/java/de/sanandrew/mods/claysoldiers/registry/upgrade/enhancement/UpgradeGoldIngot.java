@@ -8,35 +8,34 @@ package de.sanandrew.mods.claysoldiers.registry.upgrade.enhancement;
 
 import de.sanandrew.mods.claysoldiers.api.CsmConstants;
 import de.sanandrew.mods.claysoldiers.api.attribute.AttributeHelper;
-import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
+import de.sanandrew.mods.claysoldiers.api.attribute.AttributeModifierRnd;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgFunctions;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgradeType;
+import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgrade;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgradeInst;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.UpgradeFunctions;
-import de.sanandrew.mods.claysoldiers.entity.attributes.AttributeModifierRnd;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.Upgrades;
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ai.attributes.AttributeModifier;
-import net.minecraft.init.Items;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.NonNullList;
-import net.minecraftforge.common.util.Constants;
-import org.apache.commons.lang3.mutable.MutableFloat;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
 
-import javax.annotation.Nonnull;
-import java.util.UUID;
+import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ShortTag;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.apache.commons.lang3.mutable.MutableFloat;
 
 @UpgradeFunctions({EnumUpgFunctions.ON_UPGRADE_ADDED, EnumUpgFunctions.ON_DAMAGED, EnumUpgFunctions.ON_DEATH})
 public class UpgradeGoldIngot
         implements ISoldierUpgrade
 {
-    private static final ItemStack[] UPG_ITEMS = { new ItemStack(Items.GOLD_INGOT) };
+    private static final Item[] UPG_ITEMS = { Items.GOLD_INGOT };
 
     @Override
     public String getModId() {
@@ -49,14 +48,12 @@ public class UpgradeGoldIngot
     }
 
     @Override
-    @Nonnull
     public EnumUpgradeType getType(IHandedUpgradeable checker) {
         return EnumUpgradeType.ENHANCEMENT;
     }
 
     @Override
-    @Nonnull
-    public ItemStack[] getStacks() {
+    public Item[] getItems() {
         return UPG_ITEMS;
     }
 
@@ -73,15 +70,15 @@ public class UpgradeGoldIngot
     @Override
     public void onAdded(ISoldier<?> soldier, ItemStack stack, ISoldierUpgradeInst upgradeInst) {
         soldier.getUpgradeInstanceList().forEach(inst -> {
-            NBTTagCompound nbt = inst.getNbtData();
-            if( nbt.hasKey("uses", Constants.NBT.TAG_SHORT) ) {
-                nbt.setShort("uses", (short) (nbt.getShort("uses") * 2));
+            CompoundTag nbt = inst.getNbtData();
+            if( nbt.get("uses") instanceof ShortTag ) {
+                nbt.putShort("uses", (short) (nbt.getShortOr("uses", (short) 0) * 2));
             }
         });
 
-        if( !soldier.getEntity().world.isRemote ) {
+        if( !soldier.getEntity().level().isClientSide() ) {
             AttributeHelper.tryApplyAttackDmgModifier(soldier.getEntity(), ATTACK_DMG);
-            soldier.getEntity().playSound(SoundEvents.ENTITY_ITEM_PICKUP, 0.2F, ((MiscUtils.RNG.randomFloat() - MiscUtils.RNG.randomFloat()) * 0.7F + 1.0F) * 2.0F);
+            soldier.getEntity().playSound(SoundEvents.ITEM_PICKUP, 0.2F, MiscUtils.randomPitch());
             stack.shrink(1);
         }
     }
@@ -93,9 +90,9 @@ public class UpgradeGoldIngot
 
     @Override
     public void onUpgradeAdded(ISoldier soldier, ISoldierUpgradeInst upgradeInst, ISoldierUpgradeInst addedUpgInst) {
-        NBTTagCompound nbt = addedUpgInst.getNbtData();
-        if( nbt.hasKey("uses", Constants.NBT.TAG_SHORT) ) {
-            nbt.setShort("uses", (short) (nbt.getShort("uses") * 2));
+        CompoundTag nbt = addedUpgInst.getNbtData();
+        if( nbt.get("uses") instanceof ShortTag ) {
+            nbt.putShort("uses", (short) (nbt.getShortOr("uses", (short) 0) * 2));
         }
     }
 
@@ -104,5 +101,5 @@ public class UpgradeGoldIngot
         drops.add(upgradeInst.getSavedStack());
     }
 
-    private static final AttributeModifier ATTACK_DMG = new AttributeModifierRnd(UUID.fromString("242C0543-D40C-4B01-9984-658B96DB0EAF"), CsmConstants.ID + ".goldingot_upg", 1.0D, 1.0D, 0);
+    private static final AttributeModifierRnd ATTACK_DMG = new AttributeModifierRnd(CsmConstants.id("goldingot_upg"), 1.0D, 1.0D, AttributeModifier.Operation.ADD_VALUE);
 }

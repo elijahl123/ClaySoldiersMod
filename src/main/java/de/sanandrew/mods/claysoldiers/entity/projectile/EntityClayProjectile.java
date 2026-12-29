@@ -1,317 +1,274 @@
-/*
- * ****************************************************************************************************************
- * Authors:   SanAndreasP
- * Copyright: SanAndreasP
- * License:   Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
- * http://creativecommons.org/licenses/by-nc-sa/4.0/
- * *****************************************************************************************************************
- */
+/* ******************************************************************************************************************
+   * Authors:   SanAndreasP
+   * Copyright: SanAndreasP
+   * License:   Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+   *                http://creativecommons.org/licenses/by-nc-sa/4.0/
+   *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.entity.projectile;
 
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgFunctions;
 import de.sanandrew.mods.claysoldiers.entity.soldier.EntityClaySoldier;
-import de.sanandrew.mods.sanlib.lib.util.EntityUtils;
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.IProjectile;
-import net.minecraft.entity.SharedMonsterAttributes;
-import net.minecraft.entity.boss.EntityWither;
-import net.minecraft.entity.monster.EntityEnderman;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.EnumParticleTypes;
-import net.minecraft.util.SoundEvent;
-import net.minecraft.util.math.AxisAlignedBB;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RayTraceResult;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
-import net.minecraftforge.fml.common.registry.IEntityAdditionalSpawnData;
-import org.apache.commons.lang3.mutable.MutableFloat;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
 
-import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TraceableEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.boss.wither.WitherBoss;
+import net.minecraft.world.entity.monster.Enderman;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import org.apache.commons.lang3.mutable.MutableFloat;
+import org.jspecify.annotations.Nullable;
+
 import java.util.UUID;
 
-@SuppressWarnings({"SuspiciousNameCombination", "BooleanMethodNameMustStartWithQuestion"})
 public abstract class EntityClayProjectile
         extends Entity
-        implements IProjectile, IEntityAdditionalSpawnData
+        implements TraceableEntity
 {
-    protected UUID shooterUUID;
-    protected Entity shooterCache;
-    protected UUID targetUUID;
-    protected Entity targetCache;
+    private static final double MAX_DISTANCE = 32.0D;
 
-    protected final double maxDist;
+    @Nullable
+    private UUID shooterUUID;
+    @Nullable
+    private Entity shooterCache;
+    @Nullable
+    private UUID targetUUID;
+    @Nullable
+    private Entity targetCache;
+    private boolean homing;
 
-    protected boolean homing;
-
-    public EntityClayProjectile(World world) {
-        super(world);
-        this.setSize(0.08F, 0.08F);
-        this.maxDist = 32.0D;
+    protected EntityClayProjectile(EntityType<? extends EntityClayProjectile> entityType, Level level) {
+        super(entityType, level);
     }
 
-    public EntityClayProjectile(World world, Entity shooter, Entity target) {
-        this(world);
+    protected EntityClayProjectile(EntityType<? extends EntityClayProjectile> entityType, Level level, Entity shooter, Entity target) {
+        this(entityType, level);
 
-        double y = shooter.posY + shooter.getEyeHeight() - 0.1D;
+        double y = shooter.getEyeY() - 0.1D;
+        this.setPos(shooter.getX(), y, shooter.getZ());
+        this.setOldPosAndRot();
 
-        this.setPosition(shooter.posX, y, shooter.posZ);
-
-        this.shooterUUID = shooter.getUniqueID();
+        this.shooterUUID = shooter.getUUID();
         this.shooterCache = shooter;
-
-        this.targetUUID = target.getUniqueID();
+        this.targetUUID = target.getUUID();
         this.targetCache = target;
 
-        Vec3d targetVec = new Vec3d(target.posX - shooter.posX, (target.getEntityBoundingBox().minY + target.height / 1.4D) - y, target.posZ - shooter.posZ);
+        Vec3 targetVec = getVectorTo(this.position(), target);
         this.setHeadingFromVec(targetVec.normalize());
-
-        this.motionY += this.getArc() * Math.sqrt(targetVec.x * targetVec.x + targetVec.z * targetVec.z) * 0.05;
+        this.addDeltaMovement(new Vec3(0.0D, this.getArc() * targetVec.horizontalDistance() * 0.05D, 0.0D));
     }
 
+    /** Makes the projectile follow its target. */
     public void setHoming() {
         this.homing = true;
     }
 
-    private void setHeadingFromVec(Vec3d vector) {
+    private static Vec3 getVectorTo(Vec3 position, Entity target) {
+        return new Vec3(target.getX() - position.x, target.getY() + target.getBbHeight() / 1.4D - position.y, target.getZ() - position.z);
+    }
+
+    private void setHeadingFromVec(Vec3 vector) {
         double scatterVal = this.homing ? 0.0D : this.getScatterValue();
         float initSpeed = this.getInitialSpeedMultiplier();
+        this.setDeltaMovement(vector.x * initSpeed + (MiscUtils.RNG.randomDouble() * 2.0D - 1.0D) * scatterVal,
+                              vector.y * initSpeed + (MiscUtils.RNG.randomDouble() * 2.0D - 1.0D) * scatterVal,
+                              vector.z * initSpeed + (MiscUtils.RNG.randomDouble() * 2.0D - 1.0D) * scatterVal);
 
-        this.motionX = vector.x * initSpeed + (MiscUtils.RNG.randomDouble() * 2.0D - 1.0D) * scatterVal;
-        this.motionZ = vector.z * initSpeed + (MiscUtils.RNG.randomDouble() * 2.0D - 1.0D) * scatterVal;
-        this.motionY = vector.y * initSpeed + (MiscUtils.RNG.randomDouble() * 2.0D - 1.0D) * scatterVal;
+        this.setYRot(getYaw(vector));
+        this.setXRot(getPitch(vector));
+        this.yRotO = this.getYRot();
+        this.xRotO = this.getXRot();
+    }
 
-        float vecPlaneNormal = MathHelper.sqrt(vector.x * vector.x + vector.z * vector.z);
+    private static float getYaw(Vec3 vector) {
+        return (float) (Mth.atan2(vector.x, vector.z) * Mth.RAD_TO_DEG);
+    }
 
-        this.prevRotationYaw = this.rotationYaw = (float)(Math.atan2(vector.x, vector.z) * 180.0D / Math.PI);
-        this.prevRotationPitch = this.rotationPitch = (float)(Math.atan2(vector.y, vecPlaneNormal) * 180.0D / Math.PI);
+    private static float getPitch(Vec3 vector) {
+        return (float) (Mth.atan2(vector.y, vector.horizontalDistance()) * Mth.RAD_TO_DEG);
     }
 
     @Override
-    protected void entityInit() {
-        if( this.shooterUUID != null && this.shooterCache == null ) {
-            this.shooterCache = EntityUtils.getEntityByUUID(this.world, this.shooterUUID);
-        }
-        if( this.targetUUID != null && this.targetCache == null ) {
-            this.targetCache = EntityUtils.getEntityByUUID(this.world, this.targetUUID);
-        }
+    protected void defineSynchedData(SynchedEntityData.Builder builder) { }
+
+    @Nullable
+    public Entity getShooter() {
+        this.shooterCache = this.resolveEntity(this.shooterCache, this.shooterUUID);
+        return this.shooterCache;
+    }
+
+    @Nullable
+    public Entity getTarget() {
+        this.targetCache = this.resolveEntity(this.targetCache, this.targetUUID);
+        return this.targetCache;
+    }
+
+    @Nullable
+    private Entity resolveEntity(@Nullable Entity cache, @Nullable UUID uuid) {
+        return cache == null && uuid != null && this.level() instanceof ServerLevel serverLevel ? serverLevel.getEntity(uuid) : cache;
+    }
+
+    @Nullable
+    @Override
+    public Entity getOwner() {
+        return this.getShooter();
     }
 
     @Override
-    public void onUpdate() {
-        this.isAirBorne = true;
+    public void tick() {
+        super.tick();
 
-        if( this.shooterCache != null && this.getDistance(this.shooterCache) > this.maxDist ) {
-            this.setDead();
-            return;
+        if( this.level() instanceof ServerLevel serverLevel ) {
+            Entity shooter = this.getShooter();
+            if( shooter != null && this.distanceTo(shooter) > MAX_DISTANCE ) {
+                this.discard();
+                return;
+            }
+
+            Entity target = this.getTarget();
+            if( this.homing && target != null && target.isAlive() ) {
+                this.setHeadingFromVec(getVectorTo(this.position(), target).normalize());
+                this.needsSync = true;
+            }
+
+            if( this.doCollisionCheck(serverLevel) ) {
+                return;
+            }
         }
 
-        if( this.targetCache != null && this.shooterCache != null && this.homing ) {
-            Vec3d targetVec = new Vec3d(this.targetCache.posX - this.shooterCache.posX,
-                                        (this.targetCache.getEntityBoundingBox().minY + this.targetCache.height / 1.4D) - (this.shooterCache.posY + this.shooterCache.getEyeHeight() - 0.1D),
-                                        this.targetCache.posZ - this.shooterCache.posZ);
-            this.setHeadingFromVec(targetVec.normalize());
-        }
+        Vec3 motion = this.getDeltaMovement();
+        this.setPos(this.position().add(motion));
+        this.setXRot(Mth.rotLerp(0.2F, this.xRotO, getPitch(motion)));
+        this.setYRot(Mth.rotLerp(0.2F, this.yRotO, getYaw(motion)));
 
-        this.doCollisionCheck();
-
-        this.posX += this.motionX;
-        this.posY += this.motionY;
-        this.posZ += this.motionZ;
-        float f2 = MathHelper.sqrt(this.motionX * this.motionX + this.motionZ * this.motionZ);
-        this.rotationYaw = (float)(Math.atan2(this.motionX, this.motionZ) * 180.0D / Math.PI);
-
-        this.rotationPitch = (float)(Math.atan2(this.motionY, f2) * 180.0D / Math.PI);
-        while( this.rotationPitch - this.prevRotationPitch < -180.0F ) {
-            this.prevRotationPitch -= 360.0F;
-        }
-
-        while( this.rotationPitch - this.prevRotationPitch >= 180.0F ) {
-            this.prevRotationPitch += 360.0F;
-        }
-
-        while( this.rotationYaw - this.prevRotationYaw < -180.0F ) {
-            this.prevRotationYaw -= 360.0F;
-        }
-
-        while( this.rotationYaw - this.prevRotationYaw >= 180.0F ) {
-            this.prevRotationYaw += 360.0F;
-        }
-
-        this.rotationPitch = this.prevRotationPitch + (this.rotationPitch - this.prevRotationPitch) * 0.2F;
-        this.rotationYaw = this.prevRotationYaw + (this.rotationYaw - this.prevRotationYaw) * 0.2F;
         float speed = this.getSpeedMultiplierAir();
-
         if( this.isInWater() ) {
             for( int i = 0; i < 4; i++ ) {
-                float disPos = 0.25F;
-                this.world.spawnParticle(EnumParticleTypes.WATER_BUBBLE, this.posX - this.motionX * disPos, this.posY - this.motionY * disPos, this.posZ - this.motionZ * disPos, this.motionX, this.motionY, this.motionZ);
+                this.level().addParticle(ParticleTypes.BUBBLE, this.getX() - motion.x * 0.25D, this.getY() - motion.y * 0.25D, this.getZ() - motion.z * 0.25D,
+                                         motion.x, motion.y, motion.z);
             }
 
             speed = this.getSpeedMultiplierLiquid();
         }
 
-        if( this.isWet() ) {
-            this.extinguish();
-        }
-
-
-        this.motionX *= speed;
-        this.motionY *= speed;
-        this.motionZ *= speed;
-        this.motionY -= this.getArc() * 0.1F;
-        this.setPosition(this.posX, this.posY, this.posZ);
-        this.doBlockCollisions();
+        this.setDeltaMovement(motion.x * speed, motion.y * speed - this.getArc() * 0.1D, motion.z * speed);
+        this.applyEffectsFromBlocks();
     }
 
-    private void doCollisionCheck() {
-        Vec3d posVec = new Vec3d(this.posX, this.posY, this.posZ);
-        Vec3d futurePosVec = new Vec3d(this.posX + this.motionX, this.posY + this.motionY, this.posZ + this.motionZ);
-        RayTraceResult hitObj = this.world.rayTraceBlocks(posVec, futurePosVec, false, true, false);
-
-        posVec = new Vec3d(this.posX, this.posY, this.posZ);
-        futurePosVec = new Vec3d(this.posX + this.motionX, this.posY + this.motionY, this.posZ + this.motionZ);
-
-        if( hitObj != null ) {
-            futurePosVec = new Vec3d(hitObj.hitVec.x, hitObj.hitVec.y, hitObj.hitVec.z);
+    /** @return <tt>true</tt>, if this projectile hit something */
+    private boolean doCollisionCheck(ServerLevel level) {
+        Vec3 posVec = this.position();
+        Vec3 futurePosVec = posVec.add(this.getDeltaMovement());
+        BlockHitResult hitBlock = level.clip(new ClipContext(posVec, futurePosVec, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
+        if( hitBlock.getType() != HitResult.Type.MISS ) {
+            futurePosVec = hitBlock.getLocation();
         }
 
-        Entity entity = null;
-        AxisAlignedBB checkBB = this.getEntityBoundingBox().offset(this.motionX, this.motionY, this.motionZ).grow(1.0D, 1.0D, 1.0D);
-
-        List<Entity> list = this.world.getEntitiesWithinAABBExcludingEntity(this, checkBB);
-        double minDist = 0.0D;
-        float collisionRange;
-
-        for( Entity collidedEntity : list ) {
-            if( collidedEntity.canBeCollidedWith() && collidedEntity != this.shooterCache ) {
-                collisionRange = 0.1F;
-                AxisAlignedBB collisionAABB = collidedEntity.getEntityBoundingBox().grow(collisionRange, collisionRange, collisionRange);
-                RayTraceResult interceptObj = collisionAABB.calculateIntercept(posVec, futurePosVec);
-
-                if( interceptObj != null ) {
-                    double vecDistance = posVec.distanceTo(interceptObj.hitVec);
-
-                    if( collidedEntity == this.targetCache && (vecDistance < minDist || minDist == 0.0D) ) {
-                        entity = collidedEntity;
-                        minDist = vecDistance;
-                    }
-                }
+        Entity target = this.getTarget();
+        if( target != null && target.isAlive() && target.isPickable() && !(target instanceof Player player && player.getAbilities().invulnerable) ) {
+            AABB collisionBox = target.getBoundingBox().inflate(0.1D);
+            Vec3 hitVec = collisionBox.contains(posVec) ? posVec : collisionBox.clip(posVec, futurePosVec).orElse(null);
+            if( hitVec != null ) {
+                this.onEntityHit(level, target);
+                this.processHit(hitVec);
+                return true;
             }
         }
 
-        if( entity != null ) {
-            hitObj = new RayTraceResult(entity);
+        if( hitBlock.getType() != HitResult.Type.MISS ) {
+            this.onBlockHit(hitBlock.getBlockPos());
+            this.processHit(hitBlock.getLocation());
+            return true;
         }
 
-        if( hitObj != null && hitObj.entityHit instanceof EntityPlayer ) {
-            EntityPlayer player = (EntityPlayer)hitObj.entityHit;
+        return false;
+    }
 
-            if( player.capabilities.disableDamage ) {
-                hitObj = null;
-            }
+    private void onEntityHit(ServerLevel level, Entity target) {
+        Entity shooter = this.getShooter();
+        MutableFloat dmg = new MutableFloat(this.getDamage(target));
+        DamageSource damagesource = this.getProjDamageSource(target);
+
+        if( this.isOnFire() && !(target instanceof Enderman) ) {
+            target.igniteForSeconds(5.0F);
         }
 
-        if( hitObj != null ) {
-            if( hitObj.entityHit != null ) {
-                MutableFloat dmg = new MutableFloat(this.getDamage(hitObj.entityHit));
+        if( shooter instanceof EntityClaySoldier soldier ) {
+            soldier.callUpgradeFunc(EnumUpgFunctions.ON_ATTACK, upg -> upg.getUpgrade().onAttack(soldier, upg, target, damagesource, dmg));
+        }
 
-                DamageSource damagesource = this.getProjDamageSource(hitObj.entityHit);
+        boolean preHitNeedsSync = target.needsSync;
+        Vec3 preHitMotion = target.getDeltaMovement();
 
-                if( this.isBurning() && !(hitObj.entityHit instanceof EntityEnderman) ) {
-                    hitObj.entityHit.setFire(5);
-                }
-
-                if( this.shooterCache instanceof EntityClaySoldier ) {
-                    EntityClaySoldier soldier = (EntityClaySoldier) this.shooterCache;
-                    final Entity target = hitObj.entityHit;
-                    soldier.callUpgradeFunc(EnumUpgFunctions.ON_ATTACK, upg -> upg.getUpgrade().onAttack(soldier, upg, target, damagesource, dmg));
-                }
-
-                boolean preHitVelocityChanged = hitObj.entityHit.velocityChanged;
-                boolean preHitAirBorne = hitObj.entityHit.isAirBorne;
-                double preHitMotionX = hitObj.entityHit.motionX;
-                double preHitMotionY = hitObj.entityHit.motionY;
-                double preHitMotionZ = hitObj.entityHit.motionZ;
-                if( this.onPreHit(hitObj.entityHit, damagesource, dmg) && hitObj.entityHit.attackEntityFrom(damagesource, dmg.floatValue()) ) {
-                    if( this.shooterCache instanceof EntityClaySoldier ) {
-                        EntityClaySoldier soldier = (EntityClaySoldier) this.shooterCache;
-                        final Entity target = hitObj.entityHit;
-                        soldier.callUpgradeFunc(EnumUpgFunctions.ON_ATTACK_SUCCESS, upg -> upg.getUpgrade().onAttackSuccess(soldier, upg, target));
-                    }
-
-                    hitObj.entityHit.velocityChanged = preHitVelocityChanged;
-                    hitObj.entityHit.isAirBorne = preHitAirBorne;
-                    hitObj.entityHit.motionX = preHitMotionX;
-                    hitObj.entityHit.motionY = preHitMotionY;
-                    hitObj.entityHit.motionZ = preHitMotionZ;
-
-                    this.onPostHit(hitObj.entityHit, damagesource);
-                    if( hitObj.entityHit instanceof EntityLivingBase ) {
-                        EntityLivingBase living = (EntityLivingBase) hitObj.entityHit;
-
-                        if( !this.world.isRemote ) {
-                            living.setArrowCountInEntity(living.getArrowCountInEntity() + 1);
-                        }
-
-                        double deltaX = this.posX - living.posX;
-                        double deltaZ = this.posZ - living.posZ;
-
-                        while( deltaX * deltaX + deltaZ * deltaZ < 0.0001D ) {
-                            deltaZ = (Math.random() - Math.random()) * 0.01D;
-                            deltaX = (Math.random() - Math.random()) * 0.01D;
-                        }
-
-                        this.knockBackEntity(living, deltaX, deltaZ);
-
-                        if( this.shooterCache instanceof EntityLivingBase ) {
-                            EnchantmentHelper.applyThornEnchantments(living, this.shooterCache);
-                            EnchantmentHelper.applyArthropodEnchantments((EntityLivingBase) this.shooterCache, living);
-                        }
-                    }
-                }
-            } else {
-                this.onBlockHit(hitObj.getBlockPos());
+        if( this.onPreHit(target, damagesource, dmg) && target.hurtServer(level, damagesource, dmg.floatValue()) ) {
+            if( shooter instanceof EntityClaySoldier soldier ) {
+                soldier.callUpgradeFunc(EnumUpgFunctions.ON_ATTACK_SUCCESS, upg -> upg.getUpgrade().onAttackSuccess(soldier, upg, target));
             }
 
-            this.processHit(hitObj);
+            // replaces the knockback caused by the attack with the one of this projectile
+            target.needsSync = preHitNeedsSync;
+            target.setDeltaMovement(preHitMotion);
+
+            this.onPostHit(target, damagesource);
+
+            if( target instanceof LivingEntity living ) {
+                living.setArrowCount(living.getArrowCount() + 1);
+
+                double deltaX = this.getX() - living.getX();
+                double deltaZ = this.getZ() - living.getZ();
+                while( deltaX * deltaX + deltaZ * deltaZ < 0.0001D ) {
+                    deltaZ = (MiscUtils.RNG.randomDouble() - MiscUtils.RNG.randomDouble()) * 0.01D;
+                    deltaX = (MiscUtils.RNG.randomDouble() - MiscUtils.RNG.randomDouble()) * 0.01D;
+                }
+
+                this.knockBackEntity(living, deltaX, deltaZ);
+
+                EnchantmentHelper.doPostAttackEffects(level, living, damagesource);
+            }
         }
     }
 
     public DamageSource getProjDamageSource(Entity hitEntity) {
-        return DamageSource.causeThrownDamage(this, this.shooterCache == null ? this : this.shooterCache);
+        return this.damageSources().thrown(this, MiscUtils.defIfNull(this.getShooter(), this));
     }
 
-    public void knockBackEntity(EntityLivingBase living, double deltaX, double deltaZ) {
-        if( this.rand.nextDouble() >= living.getEntityAttribute(SharedMonsterAttributes.KNOCKBACK_RESISTANCE).getAttributeValue() ) {
-            living.isAirBorne = true;
-            double normXZ = MathHelper.sqrt(deltaX * deltaX + deltaZ * deltaZ);
+    private void knockBackEntity(LivingEntity living, double deltaX, double deltaZ) {
+        if( this.random.nextDouble() >= living.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) ) {
+            double normXZ = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
             double kbStrengthXZ = this.getKnockbackStrengthH();
-            double kbStrengthY = this.getKnockbackStrengthV();
-            living.motionX /= 2.0D;
-            living.motionY /= 2.0D;
-            living.motionZ /= 2.0D;
-            living.motionX -= deltaX / normXZ * kbStrengthXZ;
-            living.motionY += kbStrengthY;
-            living.motionZ -= deltaZ / normXZ * kbStrengthXZ;
+            Vec3 motion = living.getDeltaMovement();
 
-            if( living.motionY > 0.4000000059604645D ) {
-                living.motionY = 0.4000000059604645D;
-            }
+            living.setDeltaMovement(motion.x / 2.0D - deltaX / normXZ * kbStrengthXZ,
+                                    Math.min(motion.y / 2.0D + this.getKnockbackStrengthV(), 0.4D),
+                                    motion.z / 2.0D - deltaZ / normXZ * kbStrengthXZ);
+            living.needsSync = true;
         }
     }
 
-    protected void processHit(@SuppressWarnings("UnusedParameters") RayTraceResult hitObj) {
-        this.setPosition(hitObj.hitVec.x, hitObj.hitVec.y, hitObj.hitVec.z);
-        this.playSound(this.getRicochetSound(), 1.0F, 1.2F / (this.rand.nextFloat() * 0.2F + 0.9F));
-        this.setDead();
+    private void processHit(Vec3 hitVec) {
+        this.setPos(hitVec);
+        this.playSound(this.getRicochetSound(), 1.0F, 1.2F / (this.random.nextFloat() * 0.2F + 0.9F));
+        this.discard();
     }
 
     protected void onBlockHit(BlockPos pos) { }
@@ -326,8 +283,10 @@ public abstract class EntityClayProjectile
 
     public abstract SoundEvent getRicochetSound();
 
+    public abstract float getArc();
+
     public double getScatterValue() {
-        return 0.0F;
+        return 0.0D;
     }
 
     public float getSpeedMultiplierAir() {
@@ -339,83 +298,27 @@ public abstract class EntityClayProjectile
     }
 
     public boolean onPreHit(Entity e, DamageSource dmgSource, MutableFloat dmg) {
-        return !(e instanceof EntityWither && ((EntityWither) e).isArmored() && dmgSource.isProjectile());
+        return !(e instanceof WitherBoss wither && wither.isPowered() && dmgSource.is(DamageTypeTags.IS_PROJECTILE));
     }
 
     public void onPostHit(Entity e, DamageSource dmgSource) { }
 
     @Override
-    protected void readEntityFromNBT(NBTTagCompound nbt) {
-        if( nbt.hasKey("shooter") ) {
-            this.shooterUUID = UUID.fromString(nbt.getString("shooter"));
-            this.shooterCache = EntityUtils.getEntityByUUID(this.world, this.shooterUUID);
-        }
-
-        if( nbt.hasKey("target") ) {
-            this.targetUUID = UUID.fromString(nbt.getString("target"));
-            this.targetCache = EntityUtils.getEntityByUUID(this.world, this.targetUUID);
-        }
+    public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+        return false;
     }
 
     @Override
-    protected void writeEntityToNBT(NBTTagCompound nbt) {
-        if( this.shooterUUID != null ) {
-            nbt.setString("shooter", this.shooterUUID.toString());
-        }
-
-        if( this.targetUUID != null ) {
-            nbt.setString("target", this.targetUUID.toString());
-        }
+    protected void readAdditionalSaveData(ValueInput input) {
+        this.shooterUUID = input.read("shooter", UUIDUtil.STRING_CODEC).orElse(null);
+        this.targetUUID = input.read("target", UUIDUtil.STRING_CODEC).orElse(null);
+        this.homing = input.getBooleanOr("homing", false);
     }
 
     @Override
-    public void shoot(double x, double y, double z, float velocity, float inaccuracy) {
-        float vecNormal = MathHelper.sqrt(x * x + y * y + z * z);
-        x /= vecNormal;
-        y /= vecNormal;
-        z /= vecNormal;
-        x += this.rand.nextGaussian() * (this.rand.nextBoolean() ? -1 : 1) * 0.007499999832361937D * inaccuracy;
-        y += this.rand.nextGaussian() * (this.rand.nextBoolean() ? -1 : 1) * 0.007499999832361937D * inaccuracy;
-        z += this.rand.nextGaussian() * (this.rand.nextBoolean() ? -1 : 1) * 0.007499999832361937D * inaccuracy;
-        x *= velocity;
-        y *= velocity;
-        z *= velocity;
-        this.motionX = x;
-        this.motionY = y;
-        this.motionZ = z;
-        float vecPlaneNormal = MathHelper.sqrt(x * x + z * z);
-        this.prevRotationYaw = this.rotationYaw = (float)(Math.atan2(x, z) * 180.0D / Math.PI);
-        this.prevRotationPitch = this.rotationPitch = (float)(Math.atan2(y, vecPlaneNormal) * 180.0D / Math.PI);
+    protected void addAdditionalSaveData(ValueOutput output) {
+        output.storeNullable("shooter", UUIDUtil.STRING_CODEC, this.shooterUUID);
+        output.storeNullable("target", UUIDUtil.STRING_CODEC, this.targetUUID);
+        output.putBoolean("homing", this.homing);
     }
-
-    @Override
-    public void writeSpawnData(ByteBuf buffer) {
-        buffer.writeFloat(this.rotationYaw);
-        buffer.writeFloat(this.rotationPitch);
-        buffer.writeBoolean(this.shooterCache != null);
-        if( this.shooterCache != null ) {
-            buffer.writeInt(this.shooterCache.getEntityId());
-        }
-        buffer.writeBoolean(this.targetCache != null);
-        if( this.targetCache != null ) {
-            buffer.writeInt(this.targetCache.getEntityId());
-        }
-        buffer.writeBoolean(this.homing);
-    }
-
-    @Override
-    public void readSpawnData(ByteBuf buffer) {
-        this.rotationYaw = buffer.readFloat();
-        this.rotationPitch = buffer.readFloat();
-
-        if( buffer.readBoolean() ) {
-            this.shooterCache = this.world.getEntityByID(buffer.readInt());
-        }
-        if( buffer.readBoolean() ) {
-            this.targetCache = this.world.getEntityByID(buffer.readInt());
-        }
-        this.homing = buffer.readBoolean();
-    }
-
-    public abstract float getArc();
 }

@@ -1,0 +1,9 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "claysoldiers:config",
+      "option": "dyed_glass_soldier"
+    }
+  ],
+  "type": "claysoldiers:dyed_glass_soldier"
+}

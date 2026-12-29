@@ -6,95 +6,31 @@
    *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.crafting;
 
-import de.sanandrew.mods.claysoldiers.item.ItemRegistry;
 import de.sanandrew.mods.claysoldiers.registry.team.TeamRegistry;
 import de.sanandrew.mods.claysoldiers.registry.team.Teams;
-import de.sanandrew.mods.sanlib.lib.util.ItemStackUtils;
-import net.minecraft.init.Items;
-import net.minecraft.inventory.InventoryCrafting;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.crafting.IRecipe;
-import net.minecraft.util.NonNullList;
-import net.minecraft.world.World;
-import net.minecraftforge.registries.IForgeRegistryEntry;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeSerializer;
 
-class ClearSoldierRecipe
-        extends IForgeRegistryEntry.Impl<IRecipe>
-        implements IRecipe
+/** Washes any amount of soldier dolls with a water bucket. */
+public class ClearSoldierRecipe
+        extends SoldierRecipe
 {
-    private int dyedCount;
-    @Nonnull
-    private ItemStack resultItem = ItemStack.EMPTY;
+    private static final ClearSoldierRecipe INSTANCE = new ClearSoldierRecipe();
+    public static final RecipeSerializer<ClearSoldierRecipe> SERIALIZER = new RecipeSerializer<>(MapCodec.unit(INSTANCE), StreamCodec.unit(INSTANCE));
 
     @Override
-    public boolean matches(InventoryCrafting inv, World worldIn) {
-        boolean hasBucket = false;
-        this.dyedCount = 0;
-        this.resultItem = ItemStack.EMPTY;
-
-        for( int i = 0, max = inv.getSizeInventory(); i < max; i++ ) {
-            ItemStack invStack = inv.getStackInSlot(i);
-
-            if( !ItemStackUtils.isValid(invStack) ) {
-                continue;
-            }
-
-            if( !hasBucket ) {
-                if( ItemStackUtils.isItem(invStack, Items.WATER_BUCKET) ) {
-                    hasBucket = true;
-                    continue;
-                }
-            }
-
-            if( ItemStackUtils.isItem(invStack, ItemRegistry.DOLL_SOLDIER) ) {
-                this.dyedCount++;
-            } else if( ItemStackUtils.isValid(invStack) ) {
-                return false;
-            }
-        }
-
-        if( !hasBucket || this.dyedCount < 1 ) {
-            return false;
-        }
-
-        this.resultItem = TeamRegistry.INSTANCE.setTeam(new ItemStack(ItemRegistry.DOLL_SOLDIER, dyedCount), Teams.SOLDIER_CLAY);
-        return true;
-    }
-
-    @Nullable
-    @Override
-    public ItemStack getCraftingResult(InventoryCrafting inv) {
-        return this.resultItem.copy();
+    protected ItemStack getResult(CraftingInput input) {
+        int count = countDolls(input, stack -> stack.is(Items.WATER_BUCKET));
+        return count > 0 ? TeamRegistry.INSTANCE.getNewTeamStack(count, Teams.SOLDIER_CLAY) : ItemStack.EMPTY;
     }
 
     @Override
-    public boolean canFit(int width, int height) {
-        return width + height >= Math.max(this.dyedCount, 2);
-    }
-
-    @Nullable
-    @Override
-    public ItemStack getRecipeOutput() {
-        return this.resultItem;
-    }
-
-    @Override
-    public NonNullList<ItemStack> getRemainingItems(InventoryCrafting inv) {
-        NonNullList<ItemStack> invStacks = NonNullList.withSize(inv.getSizeInventory(), ItemStack.EMPTY);
-
-        for( int i = 0, max = invStacks.size(); i < max; i++ ) {
-            ItemStack itemstack = inv.getStackInSlot(i);
-            invStacks.set(i, net.minecraftforge.common.ForgeHooks.getContainerItem(itemstack));
-        }
-
-        return invStacks;
-    }
-
-    @Override
-    public boolean isDynamic() {
-        return true;
+    public RecipeSerializer<ClearSoldierRecipe> getSerializer() {
+        return SERIALIZER;
     }
 }

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "claysoldiers-gametest",
+  "version": "1.0.0",
+  "name": "Clay Soldiers Mod Game Tests",
+  "license": "CC-BY-NC-SA-4.0",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "de.sanandrew.mods.claysoldiers.test.CsmGameTests"
+    ],
+    "fabric-client-gametest": [
+      "de.sanandrew.mods.claysoldiers.test.CsmClientGameTest"
+    ]
+  },
+  "depends": {
+    "claysoldiers": "*",
+    "fabric-gametest-api-v1": "*"
+  }
+}

@@ -6,112 +6,50 @@
    *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.entity.mount;
 
-import de.sanandrew.mods.claysoldiers.api.NBTConstants;
+import de.sanandrew.mods.claysoldiers.entity.EntityRegistry;
 import de.sanandrew.mods.claysoldiers.registry.mount.EnumWoolBunnyType;
-import de.sanandrew.mods.claysoldiers.util.ClaySoldiersMod;
-import de.sanandrew.mods.claysoldiers.util.EnumParticle;
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.entity.SharedMonsterAttributes;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.SoundEvent;
-import net.minecraft.world.World;
+import de.sanandrew.mods.claysoldiers.util.CsmSounds;
 
-import javax.annotation.Nullable;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 
 public class EntityWoolBunny
         extends EntityClayMount<EntityWoolBunny, EnumWoolBunnyType>
 {
-    public EntityWoolBunny(World world) {
-        super(world);
-
-        this.setSize(0.35F, 0.5F);
+    public EntityWoolBunny(EntityType<? extends EntityWoolBunny> entityType, Level level) {
+        super(entityType, level);
     }
 
-    public EntityWoolBunny(World world, EnumWoolBunnyType type, ItemStack doll) {
-        super(world, type, doll);
-
-        this.setSize(0.35F, 0.5F);
+    public EntityWoolBunny(Level level, EnumWoolBunnyType type, ItemStack doll) {
+        super(EntityRegistry.MOUNT_BUNNY, level, type, doll);
     }
 
     @Override
-    public void writeEntityToNBT(NBTTagCompound compound) {
-        super.writeEntityToNBT(compound);
+    public void aiStep() {
+        super.aiStep();
 
-        compound.setInteger(NBTConstants.E_DOLL_TYPE_BUNNY, this.type.ordinal());
-    }
-
-    @Override
-    public void readEntityFromNBT(NBTTagCompound compound) {
-        super.readEntityFromNBT(compound);
-
-        this.setType(EnumWoolBunnyType.VALUES[compound.getInteger(NBTConstants.E_DOLL_TYPE_BUNNY)]);
-    }
-
-    @Override
-    public double getMountedYOffset() {
-        return 0.0D;
-    }
-
-    @Override
-    public void onLivingUpdate() {
-        super.onLivingUpdate();
-
-        if( this.onGround && (this.moveForward < -0.001F || this.moveForward > 0.001F) ) {
-            this.jump();
+        if( !this.level().isClientSide() && this.onGround() && Math.abs(this.zza) > 0.001F ) {
+            this.jumpFromGround();
         }
     }
 
-    @Nullable
     @Override
-    protected SoundEvent getHurtSound(DamageSource damageSourceIn) {
-        return SoundEvents.BLOCK_CLOTH_BREAK;
+    protected SoundEvent getHurtSound(DamageSource damageSource) {
+        return CsmSounds.WOOL_BREAK;
     }
 
-    @Nullable
     @Override
     protected SoundEvent getDeathSound() {
-        return SoundEvents.BLOCK_CLOTH_STEP;
+        return CsmSounds.WOOL_STEP;
     }
 
     @Override
-    void spawnBreakParticles() {
-        ClaySoldiersMod.proxy.spawnParticle(EnumParticle.BUNNY_BREAK, this.world.provider.getDimension(), this.posX, this.posY + this.getEyeHeight(), this.posZ,
-                                            this.type.ordinal());
-    }
-
-    @Override
-    float getMovementMultiplier() {
-        return this.type.movementSpeed;
-    }
-
-    @Override
-    protected float getJumpUpwardsMotion() {
-        return this.type.jumpMovementSpeed;
-    }
-
-    @Override
-    public void writeSpawnData(ByteBuf buffer) {
-        buffer.writeInt(this.type.ordinal());
-        buffer.writeInt(this.textureId);
-    }
-
-    @Override
-    public void readSpawnData(ByteBuf additionalData) {
-        this.setType(EnumWoolBunnyType.VALUES[additionalData.readInt()]);
-        this.textureId = additionalData.readInt();
-    }
-
-    @Override
-    public void setSpecial() { }
-
-    @Override
-    public boolean isSpecial() {
-        return false;
+    protected float getJumpPower() {
+        return this.getMountType().jumpMovementSpeed;
     }
 
     @Override
@@ -120,22 +58,32 @@ public class EntityWoolBunny
     }
 
     @Override
-    public int getMaxPassengers() {
-        return 1;
-    }
-
-    public ResourceLocation getTexture() {
-        return this.textureId >= 0 && this.textureId < this.type.textures.length ? this.type.textures[this.textureId] : null;
-    }
-
-    void setType(EnumWoolBunnyType type) {
-        this.type = type;
-        this.textureId = MiscUtils.RNG.randomInt(type.textures.length);
-        this.getEntityAttribute(SharedMonsterAttributes.MAX_HEALTH).setBaseValue(type.maxHealth);
+    protected EnumWoolBunnyType[] getMountTypes() {
+        return EnumWoolBunnyType.VALUES;
     }
 
     @Override
-    EnumWoolBunnyType getUnknownType() {
+    protected EnumWoolBunnyType getUnknownType() {
         return EnumWoolBunnyType.UNKNOWN;
+    }
+
+    @Override
+    protected Identifier[] getTextures(EnumWoolBunnyType type) {
+        return type.textures;
+    }
+
+    @Override
+    protected float getTypeMaxHealth(EnumWoolBunnyType type) {
+        return type.maxHealth;
+    }
+
+    @Override
+    protected float getMovementMultiplier() {
+        return this.getMountType().movementSpeed;
+    }
+
+    @Override
+    protected boolean isFireproof() {
+        return false;
     }
 }

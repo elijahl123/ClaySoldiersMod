@@ -6,13 +6,13 @@
    *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.registry.effect;
 
-import com.google.common.collect.ImmutableList;
 import de.sanandrew.mods.claysoldiers.api.CsmConstants;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.effect.IEffectRegistry;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.effect.ISoldierEffect;
-import org.apache.logging.log4j.Level;
 
-import javax.annotation.Nullable;
+import com.google.common.collect.ImmutableList;
+import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -36,18 +36,18 @@ public final class EffectRegistry
     @Override
     public boolean registerEffect(UUID id, ISoldierEffect effect) {
         if( id == null || effect == null ) {
-            CsmConstants.LOG.log(Level.WARN, String.format("Effect ID and instance cannot be null nor empty for ID %s!", id));
+            CsmConstants.LOG.warn("Effect ID and instance cannot be null nor empty for ID {}!", id);
             return false;
 
         }
 
         if( this.idToEffectMap.containsKey(id) ) {
-            CsmConstants.LOG.log(Level.WARN, String.format("Duplicate Effect ID %s!", id));
+            CsmConstants.LOG.warn("Duplicate Effect ID {}!", id);
             return false;
         }
 
         if( this.effectToIdMap.containsKey(effect) ) {
-            CsmConstants.LOG.log(Level.WARN, String.format("Duplicate Effect instances for %s!", id));
+            CsmConstants.LOG.warn("Duplicate Effect instances for {}!", id);
             return false;
         }
 

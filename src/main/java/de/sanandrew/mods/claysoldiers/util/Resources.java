@@ -7,7 +7,8 @@
 package de.sanandrew.mods.claysoldiers.util;
 
 import de.sanandrew.mods.claysoldiers.api.CsmConstants;
-import net.minecraft.util.ResourceLocation;
+
+import net.minecraft.resources.Identifier;
 
 public enum Resources
 {
@@ -136,19 +137,8 @@ public enum Resources
     ENTITY_WEARABLE_CAPE_PAPER("textures/entities/wearables/cape_blank.png"),
     ENTITY_WEARABLE_CAPE_DIAMOND("textures/entities/wearables/cape_diamond.png"),
 
-    MODEL_WEARABLE_GOGGLES("models/entity/goggles.json"),
-    MODEL_SOLDIER_CROWN("models/entity/crown.json"),
-    MODEL_SOLDIER_LEATHER_ARMOR("models/entity/leather.json"),
-    MODEL_SOLDIER_RABBIT_HIDE("models/entity/rabbithide.json"),
-    MODEL_SOLDIER_WOOL_PADDING("models/entity/woolpadding.json"),
-    MODEL_SOLDIER_LILYPANTS("models/entity/lilypants.json"),
     //endregion
 
-    MODEL_CLAY_HORSE("models/entity/mount/horse.json"),
-    MODEL_CLAY_PEGASUS("models/entity/mount/pegasus.json"),
-    MODEL_TURTLE("models/entity/mount/turtle.json"),
-    MODEL_BUNNY("models/entity/mount/bunny.json"),
-    MODEL_GECKO("models/entity/mount/gecko.json"),
 
     LIGHTNING_OVERLAY("minecraft", "textures/entity/creeper/creeper_armor.png"),
 
@@ -158,20 +148,18 @@ public enum Resources
     GUI_GROUPICON_MOUNTS("textures/gui/lexicon/group_mounts.png"),
     GUI_GROUPICON_MISC("textures/gui/lexicon/group_misc.png"),
     GUI_GROUPICON_SEARCH("textures/gui/lexicon/group_search.png"),
-    GUI_GROUPICON_INFO("textures/gui/lexicon/group_info.png"),
+    GUI_GROUPICON_INFO("textures/gui/lexicon/group_info.png");
 
-    SHADER_STENCIL("shader/stencil.frag"),
 
-    STENCIL_LEXICON_GRP("textures/gui/lexicon/group_stencil.png");
 
-    public final ResourceLocation resource;
+    public final Identifier resource;
 
     Resources(String texture) {
         this(CsmConstants.ID, texture);
     }
 
     Resources(String domain, String texture) {
-        this.resource = new ResourceLocation(domain, texture);
+        this.resource = Identifier.fromNamespaceAndPath(domain, texture);
     }
 
     @Override

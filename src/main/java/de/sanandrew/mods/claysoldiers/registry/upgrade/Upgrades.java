@@ -60,10 +60,8 @@ import de.sanandrew.mods.claysoldiers.registry.upgrade.misc.UpgradeSkull;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.misc.UpgradeSlimeball;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.misc.UpgradeSugar;
 import de.sanandrew.mods.claysoldiers.registry.upgrade.misc.UpgradeWheatSeeds;
-import net.minecraft.init.Blocks;
-import net.minecraft.init.Items;
-import net.minecraft.item.ItemStack;
-import net.minecraftforge.oredict.OreDictionary;
+
+import net.minecraft.world.item.Items;
 
 import java.util.UUID;
 
@@ -148,11 +146,11 @@ public final class Upgrades
         registry.registerUpgrade(OH_QUARTZ, new UpgradeQuartz());
         registry.registerUpgrade(OH_BOWL, new UpgradeBowl());
 
-        registry.registerUpgrade(BH_WHEAT, new UpgradeStandardBehavior("wheat", new ItemStack(Items.WHEAT)));
-        registry.registerUpgrade(BH_NETHERWART, new UpgradeStandardBehavior("netherwart", new ItemStack(Items.NETHER_WART)));
-        registry.registerUpgrade(BH_FERMSPIDEREYE, new UpgradeStandardBehavior("fermentedspidereye", new ItemStack(Items.FERMENTED_SPIDER_EYE)));
-        registry.registerUpgrade(BH_ROTTENFLESH, new UpgradeStandardBehavior("rottenflesh", new ItemStack(Items.ROTTEN_FLESH)));
-        registry.registerUpgrade(BH_SPONGE, new UpgradeStandardBehavior("sponge", new ItemStack(Blocks.SPONGE, 1, OreDictionary.WILDCARD_VALUE)));
+        registry.registerUpgrade(BH_WHEAT, new UpgradeStandardBehavior("wheat", Items.WHEAT));
+        registry.registerUpgrade(BH_NETHERWART, new UpgradeStandardBehavior("netherwart", Items.NETHER_WART));
+        registry.registerUpgrade(BH_FERMSPIDEREYE, new UpgradeStandardBehavior("fermentedspidereye", Items.FERMENTED_SPIDER_EYE));
+        registry.registerUpgrade(BH_ROTTENFLESH, new UpgradeStandardBehavior("rottenflesh", Items.ROTTEN_FLESH));
+        registry.registerUpgrade(BH_SPONGE, new UpgradeStandardBehavior("sponge", Items.SPONGE, Items.WET_SPONGE));
 
         registry.registerUpgrade(EM_FLINT, new UpgradeFlint());
         registry.registerUpgrade(EM_IRONBLOCK, new UpgradeIronBlock());

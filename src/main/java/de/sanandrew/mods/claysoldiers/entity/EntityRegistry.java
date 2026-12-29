@@ -7,69 +7,65 @@
 package de.sanandrew.mods.claysoldiers.entity;
 
 import de.sanandrew.mods.claysoldiers.api.CsmConstants;
-import de.sanandrew.mods.claysoldiers.client.renderer.mount.RenderClayHorse;
-import de.sanandrew.mods.claysoldiers.client.renderer.mount.RenderClayPegasus;
-import de.sanandrew.mods.claysoldiers.client.renderer.mount.RenderGecko;
-import de.sanandrew.mods.claysoldiers.client.renderer.mount.RenderTurtle;
-import de.sanandrew.mods.claysoldiers.client.renderer.mount.RenderWoolBunny;
-import de.sanandrew.mods.claysoldiers.client.renderer.projectile.RenderProjectile;
-import de.sanandrew.mods.claysoldiers.client.renderer.soldier.RenderClaySoldier;
 import de.sanandrew.mods.claysoldiers.entity.mount.EntityClayHorse;
+import de.sanandrew.mods.claysoldiers.entity.mount.EntityClayMount;
 import de.sanandrew.mods.claysoldiers.entity.mount.EntityGecko;
 import de.sanandrew.mods.claysoldiers.entity.mount.EntityPegasus;
 import de.sanandrew.mods.claysoldiers.entity.mount.EntityTurtle;
 import de.sanandrew.mods.claysoldiers.entity.mount.EntityWoolBunny;
+import de.sanandrew.mods.claysoldiers.entity.projectile.EntityClayProjectile;
 import de.sanandrew.mods.claysoldiers.entity.projectile.EntityProjectileEmerald;
 import de.sanandrew.mods.claysoldiers.entity.projectile.EntityProjectileFirecharge;
 import de.sanandrew.mods.claysoldiers.entity.projectile.EntityProjectileGravel;
 import de.sanandrew.mods.claysoldiers.entity.projectile.EntityProjectileSnow;
 import de.sanandrew.mods.claysoldiers.entity.soldier.EntityClaySoldier;
-import de.sanandrew.mods.claysoldiers.util.ClaySoldiersMod;
-import net.minecraft.util.ResourceLocation;
-import net.minecraftforge.fml.client.registry.RenderingRegistry;
-import net.minecraftforge.fml.relauncher.Side;
-import net.minecraftforge.fml.relauncher.SideOnly;
+
+import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobCategory;
 
 public final class EntityRegistry
 {
-    public static int entityCount = 0;
+    public static final EntityType<EntityClaySoldier> CLAY_SOLDIER = register("clay_soldier", mob(EntityClaySoldier::new, 0.2F, 0.4F));
 
-    public static void initialize() {
-        net.minecraftforge.fml.common.registry.EntityRegistry.registerModEntity(new ResourceLocation(CsmConstants.ID, "claySoldier"), EntityClaySoldier.class,
-                                                                                "claysoldier", entityCount++, ClaySoldiersMod.instance, 64, 1, true);
+    public static final EntityType<EntityProjectileGravel> PROJECTILE_GRAVEL = register("gravel_projectile", projectile(EntityProjectileGravel::new));
+    public static final EntityType<EntityProjectileSnow> PROJECTILE_SNOW = register("snow_projectile", projectile(EntityProjectileSnow::new));
+    public static final EntityType<EntityProjectileFirecharge> PROJECTILE_FIRECHARGE = register("fire_projectile", projectile(EntityProjectileFirecharge::new));
+    public static final EntityType<EntityProjectileEmerald> PROJECTILE_EMERALD = register("emerald_projectile", projectile(EntityProjectileEmerald::new));
 
-        net.minecraftforge.fml.common.registry.EntityRegistry.registerModEntity(new ResourceLocation(CsmConstants.ID, "gravelProjectile"), EntityProjectileGravel.class,
-                                                                                "gravelprojectile", entityCount++, ClaySoldiersMod.instance, 64, 1, true);
-        net.minecraftforge.fml.common.registry.EntityRegistry.registerModEntity(new ResourceLocation(CsmConstants.ID, "snowProjectile"), EntityProjectileSnow.class,
-                                                                                "snowprojectile", entityCount++, ClaySoldiersMod.instance, 64, 1, true);
-        net.minecraftforge.fml.common.registry.EntityRegistry.registerModEntity(new ResourceLocation(CsmConstants.ID, "fireProjectile"), EntityProjectileFirecharge.class,
-                                                                                "fireprojectile", entityCount++, ClaySoldiersMod.instance, 64, 1, true);
-        net.minecraftforge.fml.common.registry.EntityRegistry.registerModEntity(new ResourceLocation(CsmConstants.ID, "emeraldProjectile"), EntityProjectileEmerald.class,
-                                                                                "emeraldprojectile", entityCount++, ClaySoldiersMod.instance, 64, 1, true);
+    public static final EntityType<EntityClayHorse> MOUNT_HORSE = register("mount_horse", EntityRegistry.<EntityClayHorse>mob(EntityClayHorse::new, 0.35F, 0.5F).passengerAttachments(0.3F));
+    public static final EntityType<EntityPegasus> MOUNT_PEGASUS = register("mount_pegasus", EntityRegistry.<EntityPegasus>mob(EntityPegasus::new, 0.35F, 0.5F).passengerAttachments(0.3F));
+    public static final EntityType<EntityTurtle> MOUNT_TURTLE = register("mount_turtle", EntityRegistry.<EntityTurtle>mob(EntityTurtle::new, 0.35F, 0.15F).passengerAttachments(0.06F));
+    public static final EntityType<EntityWoolBunny> MOUNT_BUNNY = register("mount_bunny", EntityRegistry.<EntityWoolBunny>mob(EntityWoolBunny::new, 0.35F, 0.5F).passengerAttachments(0.0F));
+    public static final EntityType<EntityGecko> MOUNT_GECKO = register("mount_gecko", EntityRegistry.<EntityGecko>mob(EntityGecko::new, 0.35F, 0.15F).eyeHeight(0.075F).passengerAttachments(0.06F));
 
-        net.minecraftforge.fml.common.registry.EntityRegistry.registerModEntity(new ResourceLocation(CsmConstants.ID, "mountHorse"), EntityClayHorse.class,
-                                                                                "mounthorse", entityCount++, ClaySoldiersMod.instance, 64, 1, true);
-        net.minecraftforge.fml.common.registry.EntityRegistry.registerModEntity(new ResourceLocation(CsmConstants.ID, "mountPegasus"), EntityPegasus.class,
-                                                                                "mountpegasus", entityCount++, ClaySoldiersMod.instance, 64, 1, true);
-        net.minecraftforge.fml.common.registry.EntityRegistry.registerModEntity(new ResourceLocation(CsmConstants.ID, "mountturtle"), EntityTurtle.class,
-                                                                                "mountturtle", entityCount++, ClaySoldiersMod.instance, 64, 1, true);
-        net.minecraftforge.fml.common.registry.EntityRegistry.registerModEntity(new ResourceLocation(CsmConstants.ID, "mountbunny"), EntityWoolBunny.class,
-                                                                                "mountbunny", entityCount++, ClaySoldiersMod.instance, 64, 1, true);
-        net.minecraftforge.fml.common.registry.EntityRegistry.registerModEntity(new ResourceLocation(CsmConstants.ID, "mountgecko"), EntityGecko.class,
-                                                                                "mountgecko", entityCount++, ClaySoldiersMod.instance, 64, 1, true);
+    private EntityRegistry() { }
+
+    private static <T extends Mob> EntityType.Builder<T> mob(EntityType.EntityFactory<T> factory, float width, float height) {
+        return EntityType.Builder.of(factory, MobCategory.MISC).sized(width, height).noLootTable().clientTrackingRange(4).updateInterval(1);
     }
 
-    @SideOnly(Side.CLIENT)
-    public static void registerRenderers() {
-        RenderingRegistry.registerEntityRenderingHandler(EntityClaySoldier.class, RenderClaySoldier::new);
-        RenderingRegistry.registerEntityRenderingHandler(EntityProjectileGravel.class, RenderProjectile.Gravel::new);
-        RenderingRegistry.registerEntityRenderingHandler(EntityProjectileSnow.class, RenderProjectile.Snow::new);
-        RenderingRegistry.registerEntityRenderingHandler(EntityProjectileFirecharge.class, RenderProjectile.Firecharge::new);
-        RenderingRegistry.registerEntityRenderingHandler(EntityProjectileEmerald.class, RenderProjectile.Emerald::new);
-        RenderingRegistry.registerEntityRenderingHandler(EntityClayHorse.class, RenderClayHorse::new);
-        RenderingRegistry.registerEntityRenderingHandler(EntityPegasus.class, RenderClayPegasus::new);
-        RenderingRegistry.registerEntityRenderingHandler(EntityTurtle.class, RenderTurtle::new);
-        RenderingRegistry.registerEntityRenderingHandler(EntityWoolBunny.class, RenderWoolBunny::new);
-        RenderingRegistry.registerEntityRenderingHandler(EntityGecko.class, RenderGecko::new);
+    private static <T extends EntityClayProjectile> EntityType.Builder<T> projectile(EntityType.EntityFactory<T> factory) {
+        return EntityType.Builder.of(factory, MobCategory.MISC).sized(0.08F, 0.08F).noLootTable().clientTrackingRange(4).updateInterval(1);
+    }
+
+    private static <T extends Entity> EntityType<T> register(String name, EntityType.Builder<T> builder) {
+        ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, CsmConstants.id(name));
+        return Registry.register(BuiltInRegistries.ENTITY_TYPE, key, builder.build(key));
+    }
+
+    public static void initialize() {
+        FabricDefaultAttributeRegistry.register(CLAY_SOLDIER, EntityClaySoldier.createAttributes());
+        FabricDefaultAttributeRegistry.register(MOUNT_HORSE, EntityClayMount.createAttributes());
+        FabricDefaultAttributeRegistry.register(MOUNT_PEGASUS, EntityClayMount.createAttributes());
+        FabricDefaultAttributeRegistry.register(MOUNT_TURTLE, EntityClayMount.createAttributes());
+        FabricDefaultAttributeRegistry.register(MOUNT_BUNNY, EntityClayMount.createAttributes());
+        FabricDefaultAttributeRegistry.register(MOUNT_GECKO, EntityClayMount.createAttributes());
     }
 }

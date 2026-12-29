@@ -1,0 +1,27 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:component",
+    "component": "claysoldiers:disruptor_type",
+    "cases": [
+      {
+        "when": "hardened",
+        "model": {
+          "type": "minecraft:model",
+          "model": "claysoldiers:item/disruptors/hardened"
+        }
+      },
+      {
+        "when": "obsidian",
+        "model": {
+          "type": "minecraft:model",
+          "model": "claysoldiers:item/disruptors/unbreaking"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "claysoldiers:item/disruptors/clay"
+    }
+  }
+}

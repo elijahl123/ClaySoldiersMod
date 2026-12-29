@@ -6,20 +6,30 @@
    *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.item;
 
+import de.sanandrew.mods.claysoldiers.api.CsmConstants;
+
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
+
 public enum EnumShieldTypes
 {
-    SHIELD_NRM(0, "shield_nrm"),
-    SHIELD_STUD(1, "shield_stud"),
-    SHIELD_EEGG(2, "starfruit"),
-    SHIELD_EEGG_STUD(3, "starfruit_stud");
+    SHIELD_NRM("shield_nrm"),
+    SHIELD_STUD("shield_stud"),
+    SHIELD_EEGG("starfruit"),
+    SHIELD_EEGG_STUD("starfruit_stud");
 
-    public final int damageVal;
-    public final String modelName;
+    public final Identifier itemModel;
 
     public static final EnumShieldTypes[] VALUES = values();
 
-    EnumShieldTypes(int dmg, String name) {
-        this.damageVal = dmg;
-        this.modelName = name;
+    EnumShieldTypes(String modelName) {
+        this.itemModel = CsmConstants.id(modelName);
+    }
+
+    public ItemStack createStack() {
+        ItemStack stack = new ItemStack(ItemRegistry.SOLDIER_SHIELD);
+        stack.set(DataComponents.ITEM_MODEL, this.itemModel);
+        return stack;
     }
 }

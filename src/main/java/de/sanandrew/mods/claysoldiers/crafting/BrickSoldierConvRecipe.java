@@ -10,109 +10,70 @@ import de.sanandrew.mods.claysoldiers.api.entity.soldier.ITeam;
 import de.sanandrew.mods.claysoldiers.item.ItemRegistry;
 import de.sanandrew.mods.claysoldiers.registry.team.TeamRegistry;
 import de.sanandrew.mods.claysoldiers.registry.team.Teams;
-import de.sanandrew.mods.sanlib.lib.util.ItemStackUtils;
-import net.minecraft.init.Items;
-import net.minecraft.inventory.InventoryCrafting;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.crafting.IRecipe;
-import net.minecraft.util.NonNullList;
-import net.minecraft.world.World;
-import net.minecraftforge.registries.IForgeRegistryEntry;
+import de.sanandrew.mods.claysoldiers.util.ItemStackUtils;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
-import java.util.ArrayList;
-import java.util.List;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.core.NonNullList;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeSerializer;
 
+/** Reverts a brick soldier doll with a ghast tear, optionally to the team of another soldier doll. Neither the tear nor the other doll is used up. */
 public class BrickSoldierConvRecipe
-        extends IForgeRegistryEntry.Impl<IRecipe>
-        implements IRecipe
+        extends SoldierRecipe
 {
-    private final List<Integer> remaining = new ArrayList<>();
-    private int itmCount;
-    @Nonnull
-    private ItemStack resultItem = ItemStack.EMPTY;
+    private static final BrickSoldierConvRecipe INSTANCE = new BrickSoldierConvRecipe();
+    public static final RecipeSerializer<BrickSoldierConvRecipe> SERIALIZER = new RecipeSerializer<>(MapCodec.unit(INSTANCE), StreamCodec.unit(INSTANCE));
 
     @Override
-    public boolean matches(InventoryCrafting inv, World worldIn) {
-        this.resultItem = ItemStack.EMPTY;
-        this.itmCount = 0;
-        this.remaining.clear();
-
-        ITeam resultTeam = TeamRegistry.INSTANCE.getTeam(Teams.SOLDIER_CLAY);
+    protected ItemStack getResult(CraftingInput input) {
+        ITeam resultTeam = null;
         boolean hasGhastTear = false;
         boolean hasBrickDoll = false;
 
-        for( int i = 0, max = inv.getSizeInventory(); i < max; i++ ) {
-            ItemStack stack = inv.getStackInSlot(i);
-
-            if( !ItemStackUtils.isValid(stack) ) {
+        for( ItemStack stack : input.items() ) {
+            if( stack.isEmpty() ) {
                 continue;
             }
 
-            if( ItemStackUtils.isItem(stack, ItemRegistry.DOLL_BRICK_SOLDIER) ) {
-                if( !hasBrickDoll ) {
-                    hasBrickDoll = true;
-                } else {
-                    return false;
-                }
-            } else if( ItemStackUtils.isItem(stack, ItemRegistry.DOLL_SOLDIER) ) {
+            if( !hasBrickDoll && ItemStackUtils.isItem(stack, ItemRegistry.DOLL_BRICK_SOLDIER) ) {
+                hasBrickDoll = true;
+            } else if( !hasGhastTear && stack.is(Items.GHAST_TEAR) ) {
+                hasGhastTear = true;
+            } else if( resultTeam == null && ItemStackUtils.isItem(stack, ItemRegistry.DOLL_SOLDIER) ) {
                 resultTeam = TeamRegistry.INSTANCE.getTeam(stack);
                 if( resultTeam == TeamRegistry.NULL_TEAM ) {
-                    return false;
+                    return ItemStack.EMPTY;
                 }
-                this.remaining.add(i);
-            } else if( ItemStackUtils.isItem(stack, Items.GHAST_TEAR) ) {
-                if( !hasGhastTear ) {
-                    hasGhastTear = true;
-                    this.remaining.add(i);
-                } else {
-                    return false;
-                }
+            } else {
+                return ItemStack.EMPTY;
             }
-
-            this.itmCount++;
         }
 
         if( hasGhastTear && hasBrickDoll ) {
-            this.resultItem = TeamRegistry.INSTANCE.getNewTeamStack(1, resultTeam);
-            return true;
-        } else {
-            return false;
+            return TeamRegistry.INSTANCE.getNewTeamStack(1, resultTeam != null ? resultTeam : TeamRegistry.INSTANCE.getTeam(Teams.SOLDIER_CLAY));
         }
-    }
 
-    @Nullable
-    @Override
-    public ItemStack getCraftingResult(InventoryCrafting inv) {
-        return this.resultItem.copy();
+        return ItemStack.EMPTY;
     }
 
     @Override
-    public boolean canFit(int width, int height) {
-        return width + height >= Math.max(this.itmCount, 2);
-    }
+    public NonNullList<ItemStack> getRemainingItems(CraftingInput input) {
+        NonNullList<ItemStack> remaining = NonNullList.withSize(input.size(), ItemStack.EMPTY);
+        for( int i = 0, max = input.size(); i < max; i++ ) {
+            ItemStack stack = input.getItem(i);
+            if( !ItemStackUtils.isItem(stack, ItemRegistry.DOLL_BRICK_SOLDIER) ) {
+                remaining.set(i, stack.copyWithCount(1));
+            }
+        }
 
-    @Nullable
-    @Override
-    public ItemStack getRecipeOutput() {
-        return this.resultItem;
-    }
-
-    @Override
-    public NonNullList<ItemStack> getRemainingItems(InventoryCrafting inv) {
-        NonNullList<ItemStack> ret = NonNullList.withSize(inv.getSizeInventory(), ItemStack.EMPTY);
-
-        this.remaining.forEach(id -> {
-            ret.set(id, inv.getStackInSlot(id).copy());
-            ret.get(id).setCount(1);
-        });
-
-        return ret;
+        return remaining;
     }
 
     @Override
-    public boolean isDynamic() {
-        return true;
+    public RecipeSerializer<BrickSoldierConvRecipe> getSerializer() {
+        return SERIALIZER;
     }
 }

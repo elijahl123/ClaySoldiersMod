@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "claysoldiers:doll_pegasus",
+  "key": {
+    "F": "#c:feathers",
+    "B": "minecraft:cake",
+    "S": "minecraft:soul_sand"
+  },
+  "pattern": [
+    " F ",
+    "BSB",
+    "B B"
+  ],
+  "result": {
+    "id": "claysoldiers:doll_pegasus",
+    "count": 2,
+    "components": {
+      "claysoldiers:pegasus_type": "cake"
+    }
+  }
+}

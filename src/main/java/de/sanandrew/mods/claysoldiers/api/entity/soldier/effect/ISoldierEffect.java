@@ -7,8 +7,9 @@
 package de.sanandrew.mods.claysoldiers.api.entity.soldier.effect;
 
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.nbt.NBTTagCompound;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 
 public interface ISoldierEffect
 {
@@ -16,9 +17,9 @@ public interface ISoldierEffect
 
     default boolean syncNbtData() { return false; }
 
-    default void writeSyncData(ByteBuf buf, NBTTagCompound nbt) { }
+    default void writeSyncData(RegistryFriendlyByteBuf buf, CompoundTag nbt) { }
 
-    default void readSyncData(ByteBuf buf, NBTTagCompound nbt) { }
+    default void readSyncData(RegistryFriendlyByteBuf buf, CompoundTag nbt) { }
 
     default void onAdded(ISoldier<?> soldier, ISoldierEffectInst effectInst) { }
 
@@ -26,7 +27,7 @@ public interface ISoldierEffect
 
     default void onExpired(ISoldier<?> soldier, ISoldierEffectInst effectInst) { }
 
-    default void onLoad(ISoldier<?> soldier, ISoldierEffectInst effectInst, NBTTagCompound nbt) { }
+    default void onLoad(ISoldier<?> soldier, ISoldierEffectInst effectInst, CompoundTag nbt) { }
 
-    default void onSave(ISoldier<?> soldier, ISoldierEffectInst effectInst, NBTTagCompound nbt) { }
+    default void onSave(ISoldier<?> soldier, ISoldierEffectInst effectInst, CompoundTag nbt) { }
 }

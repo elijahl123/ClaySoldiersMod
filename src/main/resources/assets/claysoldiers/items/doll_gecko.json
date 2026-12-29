@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "claysoldiers:item/mounts/gecko",
+    "tints": [
+      {
+        "type": "claysoldiers:doll_color",
+        "layer": 0
+      },
+      {
+        "type": "claysoldiers:doll_color",
+        "layer": 1
+      }
+    ]
+  }
+}

@@ -8,16 +8,15 @@ package de.sanandrew.mods.claysoldiers.entity.ai;
 
 import de.sanandrew.mods.claysoldiers.api.event.SoldierInventoryEvent;
 import de.sanandrew.mods.claysoldiers.entity.soldier.EntityClaySoldier;
-import de.sanandrew.mods.claysoldiers.util.ClaySoldiersMod;
-import de.sanandrew.mods.sanlib.lib.util.ItemStackUtils;
-import net.minecraft.entity.ai.EntityAIBase;
-import net.minecraft.item.ItemStack;
-import net.minecraft.pathfinding.Path;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import de.sanandrew.mods.claysoldiers.util.ItemStackUtils;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.Vec3;
 
 public class EntityAIFollowInventory
-        extends EntityAIBase
+        extends CsmGoal
 {
     final EntityClaySoldier taskOwner;
 
@@ -27,52 +26,53 @@ public class EntityAIFollowInventory
     public EntityAIFollowInventory(EntityClaySoldier soldier, double speedIn) {
         this.taskOwner = soldier;
         this.speed = speedIn;
-        this.setMutexBits(MutexBits.MOTION);
+        this.setMovementFlags();
     }
 
     @Override
-    public boolean shouldExecute() {
+    public boolean canUse() {
         return this.taskOwner.followingBlock != null && this.isTargetValid();
     }
 
     @Override
-    public void updateTask() {
+    public void tick() {
         BlockPos target = this.taskOwner.followingBlock;
 
         if( target != null ) {
-            this.path = this.taskOwner.getNavigator().getPathToPos(target);
+            this.path = this.taskOwner.getNavigation().createPath(target, 0);
             if( this.path == null ) {
-                Vec3d vec = new Vec3d(target.getX() - this.taskOwner.posX, target.getY() - this.taskOwner.posY, target.getZ() - this.taskOwner.posZ).normalize().scale(2.0D);
-                this.path = this.taskOwner.getNavigator().getPathToXYZ(this.taskOwner.posX + vec.x, this.taskOwner.posY + vec.y, this.taskOwner.posZ + vec.z);
+                Vec3 vec = new Vec3(target.getX() - this.taskOwner.getX(), target.getY() - this.taskOwner.getY(), target.getZ() - this.taskOwner.getZ()).normalize().scale(2.0D);
+                this.path = this.taskOwner.getNavigation().createPath(this.taskOwner.getX() + vec.x, this.taskOwner.getY() + vec.y, this.taskOwner.getZ() + vec.z, 0);
             }
         } else {
             this.path = null;
             return;
         }
 
-        if( this.taskOwner.getNavigator().noPath() && this.path != null ) {
-            this.taskOwner.getNavigator().setPath(this.path, this.speed);
+        if( this.taskOwner.getNavigation().isDone() && this.path != null ) {
+            this.taskOwner.getNavigation().moveTo(this.path, this.speed);
         }
 
-        this.taskOwner.getLookHelper().setLookPosition(target.getX(), target.getY(), target.getZ(), 30.0F, 30.0F);
-        double tgtDist = this.taskOwner.getDistanceSq(target.getX() + 0.5D, target.getY() + 0.5D, target.getZ() + 0.5D);
+        this.taskOwner.getLookControl().setLookAt(target.getX(), target.getY(), target.getZ(), 30.0F, 30.0F);
+        double tgtDist = this.taskOwner.distanceToSqr(target.getX() + 0.5D, target.getY() + 0.5D, target.getZ() + 0.5D);
 
-        if( tgtDist < 9.0 && UpgradesChestHelper.isBlockTileValid(this.taskOwner.world, this.taskOwner.followingBlock) ) {
-            ItemStack stack = UpgradesChestHelper.getStackFromInv(this.taskOwner, this.taskOwner.world.getTileEntity(target));
+        if( tgtDist < 9.0 && UpgradesChestHelper.isInventoryValid(this.taskOwner.level(), this.taskOwner.followingBlock) ) {
+            ItemStack stack = UpgradesChestHelper.getStackFromInv(this.taskOwner, target);
             if( ItemStackUtils.isValid(stack) ) {
-                ClaySoldiersMod.EVENT_BUS.post(new SoldierInventoryEvent.Grab(this.taskOwner, this.taskOwner.followingBlock, stack));
+                SoldierInventoryEvent.Grab.EVENT.invoker().onItemGrab(new SoldierInventoryEvent.Grab(this.taskOwner, target, stack));
+                UpgradesChestHelper.markChanged(this.taskOwner.level(), target);
             }
         }
     }
 
     @Override
-    public void resetTask() {
-        this.taskOwner.getNavigator().clearPath();
+    public void stop() {
+        this.taskOwner.getNavigation().stop();
         this.taskOwner.followingBlock = null;
     }
 
     public boolean isTargetValid() {
-        return UpgradesChestHelper.isBlockTileValid(this.taskOwner.world, this.taskOwner.followingBlock)
-                       && ItemStackUtils.isValid(UpgradesChestHelper.getStackFromInv(this.taskOwner, this.taskOwner.world.getTileEntity(this.taskOwner.followingBlock)));
+        return UpgradesChestHelper.isInventoryValid(this.taskOwner.level(), this.taskOwner.followingBlock)
+                       && ItemStackUtils.isValid(UpgradesChestHelper.getStackFromInv(this.taskOwner, this.taskOwner.followingBlock));
     }
 }

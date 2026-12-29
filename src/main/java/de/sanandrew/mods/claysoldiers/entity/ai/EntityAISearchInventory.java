@@ -7,11 +7,11 @@
 package de.sanandrew.mods.claysoldiers.entity.ai;
 
 import de.sanandrew.mods.claysoldiers.entity.soldier.EntityClaySoldier;
-import net.minecraft.entity.ai.EntityAIBase;
-import net.minecraft.util.math.BlockPos;
+
+import net.minecraft.core.BlockPos;
 
 public class EntityAISearchInventory
-        extends EntityAIBase
+        extends CsmGoal
 {
     final EntityClaySoldier taskOwner;
 
@@ -20,33 +20,30 @@ public class EntityAISearchInventory
 
     public EntityAISearchInventory(EntityClaySoldier soldier) {
         this.taskOwner = soldier;
-        this.setMutexBits(MutexBits.TARGETING);
+        this.setTargetingFlags();
     }
 
     @Override
-    public boolean shouldExecute() {
+    public boolean canUse() {
         if( this.srcCounter++ % 10 == 0 ) {
             if( EntityAISearchTarget.hasSoldierFollowTarget(this.taskOwner) ) {
                 return false;
             }
 
-            UpgradesChestHelper.ChestEntry entry = UpgradesChestHelper.findValidInventoryStack(this.taskOwner);
-            if( entry != null ) {
-                this.block = entry.getPos();
-                return true;
-            }
+            this.block = UpgradesChestHelper.findValidInventory(this.taskOwner);
+            return this.block != null;
         }
 
         return false;
     }
 
     @Override
-    public void resetTask() {
+    public void stop() {
         this.block = null;
     }
 
     @Override
-    public void updateTask() {
+    public void tick() {
         if( this.block != null ) {
             this.taskOwner.followingBlock = this.block;
         }

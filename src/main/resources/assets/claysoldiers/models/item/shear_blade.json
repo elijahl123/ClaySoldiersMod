@@ -1,6 +1,6 @@
 {
-  "parent": "item/generated",
+  "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "claysoldiers:items/shear_blade"
+    "layer0": "claysoldiers:item/shear_blade"
   }
 }

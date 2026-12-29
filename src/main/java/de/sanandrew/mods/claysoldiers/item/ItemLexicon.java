@@ -6,35 +6,27 @@
    *******************************************************************************************************************/
 package de.sanandrew.mods.claysoldiers.item;
 
-import de.sanandrew.mods.claysoldiers.api.CsmConstants;
 import de.sanandrew.mods.claysoldiers.util.ClaySoldiersMod;
-import de.sanandrew.mods.claysoldiers.util.CsmCreativeTabs;
-import de.sanandrew.mods.claysoldiers.util.GuiHandler;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.EnumHand;
-import net.minecraft.world.World;
-import net.minecraftforge.fml.common.network.internal.FMLNetworkHandler;
+
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.Level;
 
 public class ItemLexicon
         extends Item
 {
-    public ItemLexicon() {
-        super();
-        this.setCreativeTab(CsmCreativeTabs.MISC);
-        this.setUnlocalizedName(CsmConstants.ID + ":lexicon");
-        this.setMaxDamage(0);
-        this.setRegistryName(CsmConstants.ID, "lexicon");
+    public ItemLexicon(Item.Properties properties) {
+        super(properties);
     }
 
     @Override
-    public ActionResult<ItemStack> onItemRightClick(World worldIn, EntityPlayer playerIn, EnumHand handIn) {
-        if( worldIn.isRemote ) {
-            FMLNetworkHandler.openGui(playerIn, ClaySoldiersMod.instance, GuiHandler.GUI_LEXICON, worldIn, 0, 0, 0);
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        if( level.isClientSide() ) {
+            ClaySoldiersMod.proxy.openLexicon();
         }
 
-        return super.onItemRightClick(worldIn, playerIn, handIn);
+        return InteractionResult.SUCCESS;
     }
 }

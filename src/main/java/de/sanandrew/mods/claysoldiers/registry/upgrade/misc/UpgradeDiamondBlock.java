@@ -8,34 +8,31 @@ package de.sanandrew.mods.claysoldiers.registry.upgrade.misc;
 
 import de.sanandrew.mods.claysoldiers.api.CsmConstants;
 import de.sanandrew.mods.claysoldiers.api.attribute.AttributeHelper;
-import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.ISoldier;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgFunctions;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgradeType;
+import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.IHandedUpgradeable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgrade;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgradeInst;
-import de.sanandrew.mods.claysoldiers.registry.upgrade.Upgrades;
-import de.sanandrew.mods.sanlib.lib.util.EntityUtils;
-import de.sanandrew.mods.sanlib.lib.util.MiscUtils;
-import net.minecraft.entity.ai.attributes.AttributeModifier;
-import net.minecraft.init.Blocks;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.NonNullList;
-import net.minecraftforge.common.util.Constants;
-
-import javax.annotation.Nonnull;
-import java.util.UUID;
-
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.UpgradeFunctions;
+import de.sanandrew.mods.claysoldiers.registry.upgrade.Upgrades;
+import de.sanandrew.mods.claysoldiers.util.MiscUtils;
+
+import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ShortTag;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 @UpgradeFunctions({EnumUpgFunctions.ON_DEATH, EnumUpgFunctions.ON_UPGRADE_ADDED})
 public class UpgradeDiamondBlock
         implements ISoldierUpgrade
 {
-    private static final ItemStack[] UPG_ITEMS = { new ItemStack(Blocks.DIAMOND_BLOCK, 1) };
+    private static final Item[] UPG_ITEMS = { Items.DIAMOND_BLOCK };
 
     @Override
     public String getModId() {
@@ -48,12 +45,10 @@ public class UpgradeDiamondBlock
     }
 
     @Override
-    @Nonnull
-    public ItemStack[] getStacks() {
+    public Item[] getItems() {
         return UPG_ITEMS;
     }
 
-    @Nonnull
     @Override
     public EnumUpgradeType getType(IHandedUpgradeable checker) {
         return EnumUpgradeType.MISC;
@@ -71,26 +66,26 @@ public class UpgradeDiamondBlock
 
     @Override
     public void onAdded(ISoldier<?> soldier, ItemStack stack, ISoldierUpgradeInst upgradeInst) {
-        if( !soldier.getEntity().world.isRemote ) {
+        if( !soldier.getEntity().level().isClientSide() ) {
             AttributeHelper.tryApplyMoveSpeedModifier(soldier.getEntity(), SPEED_BOOST);
             AttributeHelper.tryApplyMaxHealthModifier(soldier.getEntity(), HEALTH_BOOST);
             soldier.getEntity().heal(Float.MAX_VALUE);
             soldier.getUpgradeInstanceList().forEach(inst -> {
-                NBTTagCompound nbt = inst.getNbtData();
-                if( nbt.hasKey("uses", Constants.NBT.TAG_SHORT) ) {
-                    nbt.setShort("uses", (short) (nbt.getShort("uses") * 5));
+                CompoundTag nbt = inst.getNbtData();
+                if( nbt.get("uses") instanceof ShortTag ) {
+                    nbt.putShort("uses", (short) (nbt.getShortOr("uses", (short) 0) * 5));
                 }
             });
-            soldier.getEntity().playSound(SoundEvents.ENTITY_ITEM_PICKUP, 0.2F, ((MiscUtils.RNG.randomFloat() - MiscUtils.RNG.randomFloat()) * 0.7F + 1.0F) * 2.0F);
+            soldier.getEntity().playSound(SoundEvents.ITEM_PICKUP, 0.2F, MiscUtils.randomPitch());
             stack.shrink(1);
         }
     }
 
     @Override
     public void onUpgradeAdded(ISoldier soldier, ISoldierUpgradeInst upgradeInst, ISoldierUpgradeInst addedUpgInst) {
-        NBTTagCompound nbt = addedUpgInst.getNbtData();
-        if( nbt.hasKey("uses", Constants.NBT.TAG_SHORT) ) {
-            nbt.setShort("uses", (short) (nbt.getShort("uses") * 5));
+        CompoundTag nbt = addedUpgInst.getNbtData();
+        if( nbt.get("uses") instanceof ShortTag ) {
+            nbt.putShort("uses", (short) (nbt.getShortOr("uses", (short) 0) * 5));
         }
     }
 
@@ -99,6 +94,6 @@ public class UpgradeDiamondBlock
         drops.add(upgradeInst.getSavedStack());
     }
 
-    private static final AttributeModifier SPEED_BOOST = new AttributeModifier(UUID.fromString("645B0D25-AFE1-4BB9-AC9E-131BC6C7D888"), CsmConstants.ID + ".diamond_speed", 0.15D, EntityUtils.ATTR_ADD_VAL_TO_BASE);
-    private static final AttributeModifier HEALTH_BOOST = new AttributeModifier(UUID.fromString("DAAF3106-49D7-4B32-99C9-CCD2413A4F59"), CsmConstants.ID + ".diamond_health", 80.0D, EntityUtils.RISE_SUM_WITH_PERC_VAL);
+    private static final AttributeModifier SPEED_BOOST = new AttributeModifier(CsmConstants.id("diamondblock_speed"), 0.15D, AttributeModifier.Operation.ADD_VALUE);
+    private static final AttributeModifier HEALTH_BOOST = new AttributeModifier(CsmConstants.id("diamondblock_health"), 80.0D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 }

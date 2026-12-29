@@ -1,0 +1,12 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "claysoldiers:item/mounts/bunny",
+    "tints": [
+      {
+        "type": "claysoldiers:doll_color",
+        "layer": 0
+      }
+    ]
+  }
+}
