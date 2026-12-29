@@ -9,8 +9,10 @@ package de.sanandrew.mods.claysoldiers.network;
 import de.sanandrew.mods.claysoldiers.network.packet.PacketParticle;
 import de.sanandrew.mods.claysoldiers.network.packet.PacketSwitchDisruptorState;
 import de.sanandrew.mods.claysoldiers.network.packet.PacketSyncEffects;
+import de.sanandrew.mods.claysoldiers.network.packet.PacketSyncRecipes;
 import de.sanandrew.mods.claysoldiers.network.packet.PacketSyncUpgrades;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -22,15 +24,20 @@ import net.minecraft.world.phys.Vec3;
 
 public final class PacketManager
 {
+    private static final int MAX_RECIPES_SIZE = 8 * 1024 * 1024;
+
     private PacketManager() { }
 
     public static void initialize() {
         PayloadTypeRegistry.clientboundPlay().register(PacketParticle.TYPE, PacketParticle.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(PacketSyncUpgrades.TYPE, PacketSyncUpgrades.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(PacketSyncEffects.TYPE, PacketSyncEffects.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().registerLarge(PacketSyncRecipes.TYPE, PacketSyncRecipes.STREAM_CODEC, MAX_RECIPES_SIZE);
         PayloadTypeRegistry.serverboundPlay().register(PacketSwitchDisruptorState.TYPE, PacketSwitchDisruptorState.STREAM_CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(PacketSwitchDisruptorState.TYPE, (payload, context) -> payload.handle(context.player()));
+
+        ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, joined) -> sendToPlayer(PacketSyncRecipes.create(player.level().getServer()), player));
     }
 
     public static void sendToAllAround(CustomPacketPayload message, ServerLevel level, double x, double y, double z, double range) {
