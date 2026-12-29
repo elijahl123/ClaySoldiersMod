@@ -3,28 +3,23 @@
 A Minecraft Mod which adds tiny clay soldiers and additional content for those.
 
 ### For Players:
-#### Please read [this](https://github.com/SanAndreasP/ClaySoldiersMod/issues/67) first if you're running a Mac! (or have Java 6)
+This version runs on **Minecraft 26.4.1** with the [Fabric Loader](https://fabricmc.net/use/) and needs the [Fabric API](https://modrinth.com/mod/fabric-api).
+Put the jar files of this mod and the Fabric API into your `mods` folder. For multiplayer, both need to be installed on the server and on all clients.<br>
+The configuration can be found in `config/claysoldiers.json5` after the first launch.
 
-If you experience any bug, issue, crash whilst using this mod or you have any feature request, feel free to open a new issue over here &gt; [SanAndreasP/ClaySoldiersMod/issues](https://github.com/SanAndreasP/ClaySoldiersMod/issues)!<br>
+If you experience any bug, issue, crash whilst using this mod or you have any feature request, feel free to open a new issue in this repository.
 
 ### For Modders:
 If you want to add a new feature / possible bugfix to the mod, feel free to fork this repo, make your changes and make a Pull Request. Read the ***For Developers*** section below on how to get a workspace built.<br>
-If you want to develop a new addon for this mod, download the compiled jar file and add it as a library in your workspace (IDE required).<br>
-For the latter, you'll also need to get the Manager Pack Coremod from here &gt; [SanAndreasP/SAPManagerPack](https://github.com/SanAndreasP/SAPManagerPack). Instructions on how to use that are in the README there.
+If you want to develop an addon for this mod, add the jar file as a dependency and implement `ICsmPlugin` (new teams, upgrades and effects) and, for the client side, `ICsmClientPlugin` (render layers and lexicon entries).
+Register them in your `fabric.mod.json` with the entrypoints `claysoldiers` and `claysoldiers_client`.
 
 ### For Developers
-Here are the Instructions on how to build a new workspace (for PullRequests / Maintainers) of this repo:
-* Fork this repo and download it via a git client (I recommend SourceTree)
-* run <tt>gradlew setupDecompWorkspace</tt>
-* setup a new workspace in your preferred IDE, here an example for IntelliJ:
-  * open IntelliJ and open a new project
-  * point to the build.gradle
-  * leave the default settings and click "OK"
-  * After the project is loaded, open the "Gradle" tab (**may be invisible for you, in which case click on the icon in the bottom left corner and select "Gradle" from there**)
-  * Execute the task "genIntelliJRuns" via double-click on it
-  * Reload the project
-* Done!
-* *Please note that we code in Java 7, so you'll need at least the Java Development Kit (JDK) 7 (ver. 8 works as well)! Also make sure your code added to this repo compiles against Java 7 or earlier!*
+You need the Java Development Kit (JDK) 25.
+* `./gradlew build` creates the jar file in `build/libs` and runs the server tests
+* `./gradlew runClient` starts the game with the mod
+* `./gradlew runGameTest` runs the tests on a server, `./gradlew runClientGameTest` starts a client which saves screenshots to `build/run/clientGameTest/screenshots`
+* To use an IDE, open the folder as a Gradle project. The run configurations are created automatically.
 
 
 Have fun playing :squirrel:

@@ -12,7 +12,7 @@
         }
       },
       {
-        "when": "unbreaking",
+        "when": "obsidian",
         "model": {
           "type": "minecraft:model",
           "model": "claysoldiers:item/disruptors/unbreaking"

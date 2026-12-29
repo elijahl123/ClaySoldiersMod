@@ -150,7 +150,15 @@ public class GuiLexicon
         }
     }
 
-    private void openEntry(String target) {
+    /** Opens the search with the text already filled in. */
+    public void openSearch(String query) {
+        LexiconPage.Search page = new LexiconPage.Search();
+        page.query = query;
+        this.openPage(page);
+    }
+
+    /** Opens the page of a group or an entry with the name <tt>groupId</tt> or <tt>groupId:entryId</tt>. */
+    public void openEntry(String target) {
         String[] ids = target.split(":", 2);
         LexiconGroup group = LexiconRegistry.INSTANCE.getGroup(ids[0]);
         LexiconEntry entry = group != null && ids.length == 2 ? group.getEntry(ids[1]) : null;

@@ -16,7 +16,7 @@
   "result": {
     "id": "claysoldiers:disruptor",
     "components": {
-      "claysoldiers:disruptor_type": "unbreaking"
+      "claysoldiers:disruptor_type": "obsidian"
     }
   }
 }
