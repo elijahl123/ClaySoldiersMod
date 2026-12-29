@@ -9,6 +9,7 @@ package de.sanandrew.mods.claysoldiers.test;
 import de.sanandrew.mods.claysoldiers.api.CsmConstants;
 import de.sanandrew.mods.claysoldiers.api.doll.IDollType;
 import de.sanandrew.mods.claysoldiers.api.doll.ItemDoll;
+import de.sanandrew.mods.claysoldiers.api.entity.IDisruptable;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.effect.ISoldierEffect;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.EnumUpgradeType;
 import de.sanandrew.mods.claysoldiers.api.entity.soldier.upgrade.ISoldierUpgrade;
@@ -24,6 +25,7 @@ import de.sanandrew.mods.claysoldiers.network.packet.PacketSyncEffects;
 import de.sanandrew.mods.claysoldiers.network.packet.PacketSyncRecipes;
 import de.sanandrew.mods.claysoldiers.network.packet.PacketSyncUpgrades;
 import de.sanandrew.mods.claysoldiers.registry.effect.EffectRegistry;
+import de.sanandrew.mods.claysoldiers.registry.effect.Effects;
 import de.sanandrew.mods.claysoldiers.registry.mount.EnumClayHorseType;
 import de.sanandrew.mods.claysoldiers.registry.mount.EnumTurtleType;
 import de.sanandrew.mods.claysoldiers.registry.team.TeamRegistry;
@@ -51,6 +53,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.DyeColor;
@@ -64,6 +67,7 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.LayeredCauldronBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.minecraft.world.level.storage.TagValueInput;
@@ -358,6 +362,129 @@ public class CsmGameTests
             giveUpgrade(soldier, upgrades.get((i * 11 + 5) % upgrades.size()));
         }
         helper.runAfterDelay(650, helper::succeed);
+    }
+
+    @GameTest(maxTicks = 400)
+    public void ghastTearRevivesBrickDolls(GameTestHelper helper) {
+        buildArena(helper);
+        EntityClaySoldier soldier = spawnSoldiers(helper, Teams.SOLDIER_CYAN, 1, 2.0D).getFirst();
+        giveUpgrade(soldier, Upgrades.MC_GHASTTEAR);
+        helper.spawnItem(ItemRegistry.DOLL_BRICK_SOLDIER, new Vec3(5.5D, 1.0D, 5.5D));
+        helper.succeedWhen(() -> {
+            helper.assertEntitiesPresent(EntityRegistry.CLAY_SOLDIER, 2);
+            helper.assertTrue(helper.getEntities(EntityRegistry.CLAY_SOLDIER).stream().allMatch(e -> e.getSoldierTeam() == soldier.getSoldierTeam()), "Wrong team");
+        });
+    }
+
+    @GameTest(maxTicks = 400)
+    public void clayRevivesDolls(GameTestHelper helper) {
+        buildArena(helper);
+        EntityClaySoldier soldier = spawnSoldiers(helper, Teams.SOLDIER_CYAN, 1, 2.0D).getFirst();
+        giveUpgrade(soldier, Upgrades.MC_CLAY);
+        Vec3 pos = helper.absoluteVec(new Vec3(5.5D, 1.0D, 5.5D));
+        helper.getLevel().addFreshEntity(new ItemEntity(helper.getLevel(), pos.x, pos.y, pos.z, soldiers(1, Teams.SOLDIER_CYAN)));
+        helper.succeedWhen(() -> helper.assertEntitiesPresent(EntityRegistry.CLAY_SOLDIER, 2));
+    }
+
+    @GameTest
+    public void enderPearlConvertsEnemies(GameTestHelper helper) {
+        buildArena(helper);
+        EntityClaySoldier soldier = spawnSoldiers(helper, Teams.SOLDIER_RED, 1, 3.5D).getFirst();
+        EntityClaySoldier target = spawnSoldiers(helper, Teams.SOLDIER_BLUE, 1, 4.0D).getFirst();
+        giveUpgrade(soldier, Upgrades.MC_ENDERPEARL);
+        target.setHealth(0.5F);
+        soldier.doHurtTarget(helper.getLevel(), target);
+        helper.assertTrue(target.isAlive(), "The target is dead");
+        helper.assertTrue(target.hasUpgrade(Upgrades.MC_ENDERPEARL, EnumUpgradeType.MISC), "The target isn't converted");
+        helper.assertItemEntityNotPresent(ItemRegistry.DOLL_SOLDIER);
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 100)
+    public void magmaCreamKillsAttacker(GameTestHelper helper) {
+        buildArena(helper);
+        EntityClaySoldier attacker = spawnSoldiers(helper, Teams.SOLDIER_RED, 1, 3.5D).getFirst();
+        EntityClaySoldier target = spawnSoldiers(helper, Teams.SOLDIER_BLUE, 1, 4.0D).getFirst();
+        giveUpgrade(target, Upgrades.MC_MAGMACREAM);
+        target.setHealth(0.5F);
+        attacker.doHurtTarget(helper.getLevel(), target);
+        helper.assertFalse(target.isAlive(), "The target isn't dead");
+        helper.assertTrue(attacker.hasEffect(Effects.TIME_BOMB), "The attacker has no bomb");
+        helper.succeedWhen(() -> helper.assertFalse(attacker.isAlive(), "The attacker isn't dead"));
+    }
+
+    @GameTest
+    public void foodHeals(GameTestHelper helper) {
+        buildArena(helper);
+        EntityClaySoldier soldier = spawnSoldiers(helper, Teams.SOLDIER_RED, 1, 4.0D).getFirst();
+        soldier.addUpgrade(UpgradeRegistry.INSTANCE.getUpgrade(Upgrades.MC_FOOD), new ItemStack(Items.COOKED_BEEF));
+        soldier.setHealth(4.0F);
+        soldier.hurtServer(helper.getLevel(), helper.getLevel().damageSources().mobAttack(spawnSoldiers(helper, Teams.SOLDIER_BLUE, 1, 5.0D).getFirst()), 1.0F);
+        helper.assertValueEqual(soldier.getHealth(), 7.0F, "health");
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 200)
+    public void featherPreventsFallDamage(GameTestHelper helper) {
+        buildArena(helper);
+        EntityClaySoldier faller = spawnSoldiers(helper, Teams.SOLDIER_RED, 1, 2.0D).getFirst();
+        EntityClaySoldier glider = spawnSoldiers(helper, Teams.SOLDIER_RED, 1, 5.0D).getFirst();
+        giveUpgrade(glider, Upgrades.MC_FEATHER);
+        faller.snapTo(faller.position().add(0.0D, 6.0D, 0.0D));
+        glider.snapTo(glider.position().add(0.0D, 6.0D, 0.0D));
+        helper.succeedWhen(() -> {
+            helper.assertTrue(faller.onGround() && glider.onGround(), "Still falling");
+            helper.assertTrue(faller.getHealth() < faller.getMaxHealth(), "No fall damage without a feather");
+            helper.assertValueEqual(glider.getHealth(), glider.getMaxHealth(), "health with a feather");
+        });
+    }
+
+    @GameTest(maxTicks = 220)
+    public void wheatAndEggPreventFights(GameTestHelper helper) {
+        buildArena(helper);
+        EntityClaySoldier passive = spawnSoldiers(helper, Teams.SOLDIER_RED, 1, 2.0D).getFirst();
+        EntityClaySoldier hidden = spawnSoldiers(helper, Teams.SOLDIER_BLUE, 1, 6.0D).getFirst();
+        giveUpgrade(passive, Upgrades.BH_WHEAT);
+        giveUpgrade(hidden, Upgrades.MC_EGG);
+        hidden.setNoAi(true);
+        helper.runAfterDelay(200, () -> {
+            helper.assertValueEqual(hidden.getHealth(), hidden.getMaxHealth(), "health");
+            helper.assertTrue(passive.getTarget() == null, "The passive soldier has a target");
+            helper.succeed();
+        });
+    }
+
+    @GameTest
+    public void cauldronWashesDolls(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(3, 1, 3);
+        helper.setBlock(pos, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, soldiers(5, Teams.SOLDIER_RED));
+        useOn(helper, player, pos);
+        helper.assertTrue(ItemStack.matches(player.getMainHandItem(), soldiers(5, Teams.SOLDIER_CLAY)), "Dolls aren't washed");
+        helper.assertBlockProperty(pos, LayeredCauldronBlock.LEVEL, 2);
+        helper.succeed();
+    }
+
+    @GameTest(environment = "claysoldiers-gametest:disruptor")
+    public void disruptorBreaksClay(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(4, 1, 4);
+        helper.setBlock(pos, Blocks.CLAY);
+        helper.setBlock(pos.above(), Blocks.STONE);
+        ItemStack stack = ItemDisruptor.setType(new ItemStack(ItemRegistry.DISRUPTOR), ItemDisruptor.DisruptorType.HARDENED);
+        ItemDisruptor.setState(stack, IDisruptable.DisruptState.CLAY);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.snapTo(helper.absoluteVec(new Vec3(3.0D, 1.0D, 3.0D)));
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        stack.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        helper.assertBlockPresent(Blocks.AIR, pos);
+        helper.assertBlockPresent(Blocks.STONE, pos.above());
+        helper.assertItemEntityPresent(Items.CLAY_BALL);
+        helper.succeed();
+    }
+
+    private static void giveUpgrade(EntityClaySoldier soldier, UUID upgradeId) {
+        giveUpgrade(soldier, UpgradeRegistry.INSTANCE.getUpgrade(upgradeId));
     }
 
     private static void giveUpgrade(EntityClaySoldier soldier, ISoldierUpgrade upgrade) {
